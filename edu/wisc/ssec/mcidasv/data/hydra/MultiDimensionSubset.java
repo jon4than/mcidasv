@@ -28,120 +28,91 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import ucar.unidata.data.DataSelection;
+import edu.wisc.ssec.hydra.data.DataSelection;
+
 import java.util.HashMap;
-import java.util.Hashtable;
 import java.util.Iterator;
-import java.util.Map;
 
 
 public class MultiDimensionSubset extends DataSelection {
 
-  public static final MultiDimensionSubset key = new MultiDimensionSubset();
+    public static final MultiDimensionSubset key = new MultiDimensionSubset();
 
-  private double[][] coords = null;
-  private String[] keys = null;
+    private final HashMap<String, double[]> coordsMap = new HashMap<>();
 
-  public MultiDimensionSubset() {
-    super();
-  }
-
-  public MultiDimensionSubset(Map<String, double[]> subset) {
-    super();
-    coords = new double[subset.size()][];
-    keys = new String[subset.size()];
-    Iterator iter = subset.keySet().iterator();
-    int cnt =0;
-    while (iter.hasNext()) {
-       String key = (String) iter.next();
-       keys[cnt] = key;
-       coords[cnt] = subset.get(key);
-       cnt++;
+    public MultiDimensionSubset() {
+        super();
     }
-  }
 
-  public MultiDimensionSubset(double[][] coords, String[] keys) {
-    super();
-    /**
-    int num = keys.length;
-    this.keys = new String[num];
-    this.coords = new double[num][];
-    for (int i=0; i<num; i++) {
-      this.keys[i] = keys[i];
-      this.coords[i] = new double[coords[i].length];
-      for (int j=0; j<coords[i].length; j++) {
-        this.coords[i][j] = coords[i][j];
-      }
+    public MultiDimensionSubset(HashMap<String, double[]> subset) {
+        super();
+
+        Iterator<String> iter = subset.keySet().iterator();
+        while (iter.hasNext()) {
+            String key = iter.next();
+            double[] coords = (double[]) subset.get(key);
+            coordsMap.put(key, coords);
+        }
     }
-    **/
-    this.coords = coords;
-    this.keys = keys;
-  }
 
-  public Map<String, double[]> getSubset() {
-    Map<String, double[]> hmap = new HashMap<>();
-    for (int k=0; k<keys.length; k++) {
-      double[] new_coords = new double[coords[k].length];
-      System.arraycopy(coords[k],0,new_coords,0,new_coords.length);
-      hmap.put(keys[k], new_coords);
+
+    public HashMap getSubset() {
+        HashMap hmap = new HashMap();
+        Iterator iter = coordsMap.keySet().iterator();
+        while (iter.hasNext()) {
+            String key = (String) iter.next();
+            double[] coords = coordsMap.get(key);
+            double[] new_coords = new double[coords.length];
+            System.arraycopy(coords, 0, new_coords, 0, new_coords.length);
+            hmap.put(key, new_coords);
+        }
+        return hmap;
     }
-    return hmap;
-  }
 
-  public double[][] getCoords() {
-    return coords;
-  }
 
-  public void setCoords(double[][] coords) {
-    this.coords = coords;
-  }
-
-  public String[] getKeys() {
-    return keys;
-  }
-
-  public void setKeys(String[] keys) {
-    this.keys = keys;
-  }
-
-  public MultiDimensionSubset clone() {
-    MultiDimensionSubset subset = new MultiDimensionSubset(coords, keys);
-    Hashtable props = new Hashtable();
-    props.put(MultiDimensionSubset.key, subset);
-    subset.setProperties(props);
-    return subset;
-  }
-
-  public String toString() {
-	  StringBuffer sb = new StringBuffer();
-	  if (keys != null) {
-		  for (int i = 0; i < keys.length; i++) {
-			  sb.append(new String(keys[i] + ": " + coords[i][0] + ", " + coords[i][1] + ", " + coords[i][2] + "\n"));
-		  }
-	  }
-	  return sb.toString();
-  }
-
-  /***
-  public boolean equals(Object obj) {
-    if (!(obj instanceof MultiDimensionSubset)) return false;
-    if ((keys == null) || (coords == null)) return false;
-
-    String[] keys_in = ((MultiDimensionSubset)obj).getKeys();
-    if ((keys_in == null) || (keys_in.length != keys.length)) return false;
-
-    for (int k=0; k<keys.length; k++) {
-      if (keys_in[k] != keys[k]) return false;
-    } 
-
-    double[][] coords_in = (double[][]) ((MultiDimensionSubset)obj).getCoords();
-    if ((coords_in == null) || (coords.length != coords_in.length)) return false;
-    for (int k=0; k<coords.length; k++) {
-      for (int t=0; t<coords[k].length; t++) {
-        if (coords[k][t] != coords_in[k][t]) return false;
-      }
+    public double[] getCoords(String key) {
+        double[] dblA = new double[3];
+        double[] tmp = coordsMap.get(key);
+        if (tmp == null) {
+            return null;
+        }
+        System.arraycopy(tmp, 0, dblA, 0, dblA.length);
+        return dblA;
     }
-    return true;
-  }
-  ***/
+
+
+    public void setCoords(String key, double[] rpl) {
+        coordsMap.put(key, rpl);
+    }
+
+    public void setCoords(HashMap subset) {
+        Iterator iter = subset.keySet().iterator();
+        while (iter.hasNext()) {
+            String key = (String) iter.next();
+            double[] coords = (double[]) subset.get(key);
+            double[] new_coords = new double[coords.length];
+            System.arraycopy(coords, 0, new_coords, 0, new_coords.length);
+            coordsMap.put(key, new_coords);
+        }
+    }
+
+    public boolean isEmtpy() {
+        return coordsMap.isEmpty();
+    }
+
+    public MultiDimensionSubset clone() {
+        MultiDimensionSubset subset = new MultiDimensionSubset(getSubset());
+        return subset;
+    }
+
+    public String toString() {
+        StringBuffer sb = new StringBuffer();
+        Iterator<String> iter = coordsMap.keySet().iterator();
+        while (iter.hasNext()) {
+            String key = iter.next();
+            double[] coords = coordsMap.get(key);
+            sb.append(new String(key + ": " + coords[0] + ", " + coords[1] + ", " + coords[2] + "\n"));
+        }
+        return sb.toString();
+    }
 }
