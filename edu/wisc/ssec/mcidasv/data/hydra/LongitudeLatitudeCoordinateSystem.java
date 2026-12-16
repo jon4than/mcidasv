@@ -39,13 +39,20 @@ import visad.Set;
 
 import java.awt.geom.Rectangle2D;
 
-//import visad.data.hdfeos.LambertAzimuthalEqualArea;
-import edu.wisc.ssec.adapter.LambertAzimuthalEqualArea;
+// McIDAS-V [3158] start: use VisAD's projection, as McV did, so data.hydra
+// doesn't depend on edu.wisc.ssec.adapter (to be removed). Same projection;
+// HYDRA2's copy adds float overloads. Revisit when Phase 1 step 2 brings
+// HYDRA2's class into data.hydra.
+import visad.data.hdfeos.LambertAzimuthalEqualArea;
+//import edu.wisc.ssec.adapter.LambertAzimuthalEqualArea;
+// McIDAS-V [3158] end
 import visad.Data;
 
 
 public class LongitudeLatitudeCoordinateSystem extends CoordinateSystem {
 //public class LongitudeLatitudeCoordinateSystem extends MapProjection {
+
+    private static final long serialVersionUID = 1L; // McIDAS-V [3158]
 
     Linear2DSet domainSet;
     Linear2DSet subSet;
@@ -252,7 +259,12 @@ public class LongitudeLatitudeCoordinateSystem extends CoordinateSystem {
     public double[][] toReference(double[][] values) throws VisADException {
         float[][] coords = domainSet.valueToGrid(Set.doubleToFloat(values));
         if (!needInterp) {
-            return Set.floatToDouble(toReferenceNoInterp(coords));
+            // McIDAS-V [3158]: pass the domain values, not the grid coordinates
+            // just computed from them. toReferenceNoInterp converts to grid
+            // coordinates itself, so converting twice gave wrong locations
+            // whenever the domain doesn't start at 0 (a subset).
+            //return Set.floatToDouble(toReferenceNoInterp(coords));
+            return toReferenceNoInterp(values);
         }
 
         coords = subSet.gridToValue(coords);
