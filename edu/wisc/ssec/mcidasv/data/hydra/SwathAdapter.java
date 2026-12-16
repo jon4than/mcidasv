@@ -250,6 +250,14 @@ public class SwathAdapter extends MultiDimensionAdapter {
         return navigation;
       }
 
+      // McIDAS-V [3158] start: HYDRA2's SwathNavigation reads geolocation
+      // through getGeoReader(). HYDRA2's SwathAdapter can take a separate
+      // geolocation reader; McV's (until batch 4) has only the one.
+      public MultiDimensionReader getGeoReader() {
+        return reader;
+      }
+      // McIDAS-V [3158] end
+
       protected void setTrackLength(int len) {
         TrackLen = len;
       }
@@ -295,7 +303,8 @@ public class SwathAdapter extends MultiDimensionAdapter {
 
         Linear2DSet domainSet = new Linear2DSet(first[0], last[0], length[0], first[1], last[1], length[1]);
         //CoordinateSystem cs = navigation.getVisADCoordinateSystem(domainSet, domainSubset);
-        CoordinateSystem cs = navigation.getVisADCoordinateSystem(domainSet, subset);
+        // McIDAS-V [3158]: HYDRA2's Navigation takes only the subset
+        CoordinateSystem cs = navigation.getVisADCoordinateSystem(subset);
 
         RealTupleType domainTupType = new RealTupleType(domainRealTypes[0], domainRealTypes[1], cs, null);
         domainSet_save = new Linear2DSet(domainTupType, first[0], last[0], length[0], first[1], last[1], length[1]);

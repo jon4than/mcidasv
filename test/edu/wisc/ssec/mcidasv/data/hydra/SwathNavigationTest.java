@@ -221,15 +221,12 @@ class SwathNavigationTest {
     }
 
     /**
-     * Geolocation at every line but only every 5th elem. McV decides whether
-     * to skip geolocation samples from the along-track ratio alone, then
-     * divides by a cross-track geolocation stride of
-     * {@code round(stride / 5) = round(0.4) = 0}. HYDRA2 checks each direction
-     * separately and reads every cross-track sample.
+     * Geolocation at every line but only every 5th elem. McV's old version
+     * decided whether to skip geolocation samples from the along-track ratio
+     * alone, then divided by a cross-track geolocation stride of
+     * {@code round(stride / 5) = round(0.4) = 0}. HYDRA2's checks each
+     * direction separately and reads every cross-track sample [3158].
      */
-    @Disabled("Known bug: McV's SwathNavigation divides by zero when the cross-track geolocation"
-        + " ratio is more than twice the stride and the along-track one isn't; HYDRA2's version"
-        + " fixes it [3158]")
     @Test
     void unequalGeolocationRatiosAreCheckedSeparately() throws Exception {
         // geolocation elems at pixels 0, 5, 10, 15

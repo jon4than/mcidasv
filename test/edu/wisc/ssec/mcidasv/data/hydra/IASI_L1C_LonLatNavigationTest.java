@@ -35,7 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import visad.Gridded2DSet;
@@ -194,14 +193,12 @@ class IASI_L1C_LonLatNavigationTest {
     }
 
     /**
-     * McV's version always reads whole scan lines from the first, so a
-     * subset that doesn't start at line 0 and pixel 0 gets more geolocation
-     * than its domain has points, and building the set fails. HYDRA2's reads
-     * from the subset's start. (McV's {@link IASI_L1C_SwathAdapter#getData}
-     * also ignores the start; that is a separate class.)
+     * McV's old version always read whole scan lines from the first, so a
+     * subset that didn't start at line 0 and pixel 0 got more geolocation
+     * than its domain had points, and building the set failed. HYDRA2's
+     * reads from the subset's start [3158]. ({@link IASI_L1C_SwathAdapter#getData}
+     * still ignores the start until HYDRA2's version of it is merged.)
      */
-    @Disabled("Known bug: McV's IASI_L1C_LonLatNavigation ignores the subset's start; HYDRA2's"
-        + " version honors it [3158]")
     @Test
     void subsetStartingMidSwathIsReadFromItsStart() throws Exception {
         InMemoryReader reader = iasiReader();

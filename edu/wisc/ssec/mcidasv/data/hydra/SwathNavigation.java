@@ -212,7 +212,9 @@ public class SwathNavigation implements Navigation {
             fillValue_name = str;
         }
 
-        type = reader.getArrayType(lon_array_name);
+        // McIDAS-V [3158]: McV's readers return a netcdf-java DataType
+        // (McV's netcdf-java 5.4 change); HYDRA2's return the primitive class
+        type = reader.getArrayType(lon_array_name).getPrimitiveClassType();
     }
 
     public CoordinateSystem getVisADCoordinateSystem(Object domainSubset) throws Exception {
@@ -383,39 +385,58 @@ public class SwathNavigation implements Navigation {
     Object getLonLatValues(int[] geo_start, int[] geo_count, int[] geo_stride) throws Exception {
         Object lonlatVals = null;
 
+        // McIDAS-V [3158] start: float and double geolocation are used as read,
+        // as McV always has. HYDRA2 passes them through a RangeProcessor (fill
+        // values and values outside valid_range become NaN), which needs
+        // HYDRA2's RangeProcessor: McV's createRangeProcessor returns null
+        // without a scale_name, and McV's AggregationRangeProcessor fails the
+        // same way per granule. Decide on NaN geolocation when RangeProcessor
+        // is merged. HYDRA2's code, for then:
+        //
+        // if (type == Float.TYPE) {
+        //     float[] fltValues = reader.getFloatArray(lon_array_name, geo_start, geo_count, geo_stride);
+        //     HashMap metadata = new HashMap();
+        //     metadata.put(SwathAdapter.array_name, lon_array_name);
+        //     metadata.put(SwathAdapter.fill_value_name, fillValue_name);
+        //     RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
+        //     float[] lonValues = rangeProcessor.processRange(fltValues, null);
+        //
+        //     fltValues = reader.getFloatArray(lat_array_name, geo_start, geo_count, geo_stride);
+        //     metadata = new HashMap();
+        //     metadata.put(SwathAdapter.array_name, lat_array_name);
+        //     metadata.put(SwathAdapter.fill_value_name, fillValue_name);
+        //     rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
+        //     float[] latValues = rangeProcessor.processRange(fltValues, null);
+        //
+        //     lonlatVals = new float[][]{lonValues, latValues};
+        // } else if (type == Double.TYPE) {
+        //     double[] dblValues = reader.getDoubleArray(lon_array_name, geo_start, geo_count, geo_stride);
+        //     HashMap metadata = new HashMap();
+        //     metadata.put(SwathAdapter.array_name, lon_array_name);
+        //     metadata.put(SwathAdapter.fill_value_name, fillValue_name);
+        //     RangeProcessor rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
+        //     double[] lonValues = rangeProcessor.processRange(dblValues, null);
+        //
+        //     dblValues = reader.getDoubleArray(lat_array_name, geo_start, geo_count, geo_stride);
+        //     metadata = new HashMap();
+        //     metadata.put(SwathAdapter.array_name, lat_array_name);
+        //     metadata.put(SwathAdapter.fill_value_name, fillValue_name);
+        //     rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
+        //     double[] latValues = rangeProcessor.processRange(dblValues, null);
+        //
+        //     lonlatVals = new double[][]{lonValues, latValues};
+        // } else if
         if (type == Float.TYPE) {
-            float[] fltValues = reader.getFloatArray(lon_array_name, geo_start, geo_count, geo_stride);
-            HashMap metadata = new HashMap();
-            metadata.put(SwathAdapter.array_name, lon_array_name);
-            metadata.put(SwathAdapter.fill_value_name, fillValue_name);
-            RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
-            float[] lonValues = rangeProcessor.processRange(fltValues, null);
-
-            fltValues = reader.getFloatArray(lat_array_name, geo_start, geo_count, geo_stride);
-            metadata = new HashMap();
-            metadata.put(SwathAdapter.array_name, lat_array_name);
-            metadata.put(SwathAdapter.fill_value_name, fillValue_name);
-            rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
-            float[] latValues = rangeProcessor.processRange(fltValues, null);
-
+            float[] lonValues = reader.getFloatArray(lon_array_name, geo_start, geo_count, geo_stride);
+            float[] latValues = reader.getFloatArray(lat_array_name, geo_start, geo_count, geo_stride);
             lonlatVals = new float[][]{lonValues, latValues};
         } else if (type == Double.TYPE) {
-            double[] dblValues = reader.getDoubleArray(lon_array_name, geo_start, geo_count, geo_stride);
-            HashMap metadata = new HashMap();
-            metadata.put(SwathAdapter.array_name, lon_array_name);
-            metadata.put(SwathAdapter.fill_value_name, fillValue_name);
-            RangeProcessor rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
-            double[] lonValues = rangeProcessor.processRange(dblValues, null);
-
-            dblValues = reader.getDoubleArray(lat_array_name, geo_start, geo_count, geo_stride);
-            metadata = new HashMap();
-            metadata.put(SwathAdapter.array_name, lat_array_name);
-            metadata.put(SwathAdapter.fill_value_name, fillValue_name);
-            rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
-            double[] latValues = rangeProcessor.processRange(dblValues, null);
-
+            double[] lonValues = reader.getDoubleArray(lon_array_name, geo_start, geo_count, geo_stride);
+            double[] latValues = reader.getDoubleArray(lat_array_name, geo_start, geo_count, geo_stride);
             lonlatVals = new double[][]{lonValues, latValues};
-        } else if (type == Short.TYPE) {
+        } else if
+        // McIDAS-V [3158] end
+ (type == Short.TYPE) {
             short[] values = reader.getShortArray(lon_array_name, geo_start, geo_count, geo_stride);
             HashMap metadata = new HashMap();
             metadata.put(SwathAdapter.array_name, lon_array_name);
@@ -436,25 +457,31 @@ public class SwathNavigation implements Navigation {
 
             lonlatVals = new float[][]{lonValues, latValues};
         } else if (type == Integer.TYPE) {
-            int[] values = reader.getIntArray(lon_array_name, geo_start, geo_count, geo_stride);
-            HashMap metadata = new HashMap();
-            metadata.put(SwathAdapter.array_name, lon_array_name);
-            metadata.put(SwathAdapter.scale_name, scale_name);
-            metadata.put(SwathAdapter.offset_name, offset_name);
-            metadata.put(SwathAdapter.fill_value_name, fillValue_name);
-            RangeProcessor rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
-            float[] lonValues = rangeProcessor.processRange(values, null);
-
-            values = reader.getIntArray(lat_array_name, geo_start, geo_count, geo_stride);
-            metadata = new HashMap();
-            metadata.put(SwathAdapter.array_name, lat_array_name);
-            metadata.put(SwathAdapter.scale_name, scale_name);
-            metadata.put(SwathAdapter.offset_name, offset_name);
-            metadata.put(SwathAdapter.fill_value_name, fillValue_name);
-            rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
-            float[] latValues = rangeProcessor.processRange(values, null);
-
-            lonlatVals = new float[][]{lonValues, latValues};
+            // McIDAS-V [3158] start: McV's RangeProcessor has no
+            // processRange(int[], ...) yet (it comes with HYDRA2's), and McV
+            // never navigated int geolocation here before. HYDRA2's code:
+            //
+            // int[] values = reader.getIntArray(lon_array_name, geo_start, geo_count, geo_stride);
+            // HashMap metadata = new HashMap();
+            // metadata.put(SwathAdapter.array_name, lon_array_name);
+            // metadata.put(SwathAdapter.scale_name, scale_name);
+            // metadata.put(SwathAdapter.offset_name, offset_name);
+            // metadata.put(SwathAdapter.fill_value_name, fillValue_name);
+            // RangeProcessor rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
+            // float[] lonValues = rangeProcessor.processRange(values, null);
+            //
+            // values = reader.getIntArray(lat_array_name, geo_start, geo_count, geo_stride);
+            // metadata = new HashMap();
+            // metadata.put(SwathAdapter.array_name, lat_array_name);
+            // metadata.put(SwathAdapter.scale_name, scale_name);
+            // metadata.put(SwathAdapter.offset_name, offset_name);
+            // metadata.put(SwathAdapter.fill_value_name, fillValue_name);
+            // rangeProcessor = SwathNavigation.createRangeProcessor(reader, metadata);
+            // float[] latValues = rangeProcessor.processRange(values, null);
+            //
+            // lonlatVals = new float[][]{lonValues, latValues};
+            throw new UnsupportedOperationException("int geolocation not supported yet: " + lon_array_name);
+            // McIDAS-V [3158] end
         }
         return lonlatVals;
     }
@@ -534,7 +561,9 @@ public class SwathNavigation implements Navigation {
             return aggrRngProcessor;
         }
 
-        String product_name = (String) metadata.get(MultiDimensionAdapter.product_name);
+        // McIDAS-V [3158]: McV's MultiDimensionAdapter has no product_name
+        // yet; SwathAdapter's is the same key
+        String product_name = (String) metadata.get(SwathAdapter.product_name);
         if (product_name == null) {
             return new RangeProcessor(reader, metadata);
         }
@@ -542,12 +571,16 @@ public class SwathNavigation implements Navigation {
         switch (product_name) {
             case "IASI_L1C_xxx":
                 return new IASI_RangeProcessor();
-            case "IASI_L1C_ncdf":
-                return new IASI_NCDF_RangeProcessor(reader, metadata);
+            // McIDAS-V [3158]: IASI_NCDF_RangeProcessor and MODIS_CloudMask are
+            // in HYDRA2's RangeProcessor.java, not merged yet. The navigation
+            // never puts a product_name in this metadata, so neither case is
+            // reached.
+            // case "IASI_L1C_ncdf":
+            //     return new IASI_NCDF_RangeProcessor(reader, metadata);
             case "GEOPROF":
                 return new CloudSat_2B_GEOPROF_RangeProcessor(reader, metadata);
-            case "ModisCloudMask":
-                return new MODIS_CloudMask();
+            // case "ModisCloudMask":
+            //     return new MODIS_CloudMask();
         }
 
         return new RangeProcessor(reader, metadata);

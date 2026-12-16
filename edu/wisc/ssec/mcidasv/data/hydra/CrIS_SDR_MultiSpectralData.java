@@ -45,7 +45,8 @@ public class CrIS_SDR_MultiSpectralData extends MultiSpectralData {
      super(swathAdapter, spectrumAdapter, null, null);
      try {
         swathNav = swathAdapter.getNavigation();
-        swathNav.getVisADCoordinateSystem(null, swathAdapter.getDefaultSubset());
+        // McIDAS-V [3158]: HYDRA2's Navigation takes only the subset
+        swathNav.getVisADCoordinateSystem(swathAdapter.getDefaultSubset());
         lonlat = ((CrIS_SDR_LonLatNavigation)swathNav).getInterpSet().getSamples(false);
      }
      catch (Exception e) {
