@@ -28,23 +28,43 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import edu.wisc.ssec.hydra.data.DataSelection;
+// McIDAS-V [3158] start: extend IDV's DataSelection, not HYDRA2's empty one.
+// McV's data sources store subsets under new MultiDimensionSubset() and look
+// them up with MultiDimensionSubset.key, which relies on IDV's field-based
+// equals(); ProfileAlongTrackControl calls setGeoSelection().
+//import edu.wisc.ssec.hydra.data.DataSelection;
+import ucar.unidata.data.DataSelection;
+// McIDAS-V [3158] end
 
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap; // McIDAS-V [3158]
+import java.util.Map; // McIDAS-V [3158]
 
 
 public class MultiDimensionSubset extends DataSelection {
 
     public static final MultiDimensionSubset key = new MultiDimensionSubset();
 
-    private final HashMap<String, double[]> coordsMap = new HashMap<>();
+    // McIDAS-V [3158]: LinkedHashMap keeps the keys in the order of the map
+    // given to the constructor, as McV's arrays did. background.py sets
+    // strides with coords[0][2] and coords[1][2], so the order matters.
+    //private final HashMap<String, double[]> coordsMap = new HashMap<>();
+    private final HashMap<String, double[]> coordsMap = new LinkedHashMap<>();
+
+    // McIDAS-V [3158] start: Keys or Coords set before the other one, while a
+    // bundle is being restored; see setKeys and setCoords.
+    private String[] pendingKeys = null;
+    private double[][] pendingCoords = null;
+    // McIDAS-V [3158] end
 
     public MultiDimensionSubset() {
         super();
     }
 
-    public MultiDimensionSubset(HashMap<String, double[]> subset) {
+    // McIDAS-V [3158]: take any Map, since McV's callers pass Map<String, double[]>
+    //public MultiDimensionSubset(HashMap<String, double[]> subset) {
+    public MultiDimensionSubset(Map<String, double[]> subset) {
         super();
 
         Iterator<String> iter = subset.keySet().iterator();
@@ -95,6 +115,87 @@ public class MultiDimensionSubset extends DataSelection {
             coordsMap.put(key, new_coords);
         }
     }
+
+    // McIDAS-V [3158] start: McV's bundle and Jython API.
+    // IDV's XmlEncoder saves a subset through the Coords and Keys properties
+    // (a no-argument getter with a matching one-argument setter), so bundles
+    // saved by McV hold them. background.py writes strides into the arrays
+    // that getCoords() returns.
+
+    public MultiDimensionSubset(double[][] coords, String[] keys) {
+        super();
+        setKeys(keys);
+        setCoords(coords);
+    }
+
+    /**
+     * @return the dimension names, in the order of {@link #getCoords()}, or
+     * null if the subset is empty
+     */
+    public String[] getKeys() {
+        if (coordsMap.isEmpty()) {
+            return null;
+        }
+        String[] keys = coordsMap.keySet().toArray(new String[0]);
+        return keys;
+    }
+
+    /**
+     * @return {first, last, stride} for each dimension, in the order of
+     * {@link #getKeys()}, or null if the subset is empty. These are the
+     * subset's own arrays, not copies: changing them changes the subset.
+     */
+    public double[][] getCoords() {
+        if (coordsMap.isEmpty()) {
+            return null;
+        }
+        double[][] coords = coordsMap.values().toArray(new double[0][]);
+        return coords;
+    }
+
+    /**
+     * Replaces the dimension names, keeping the coordinates. A bundle may set
+     * Keys before Coords; then the keys wait until the coordinates arrive.
+     */
+    public void setKeys(String[] keys) {
+        double[][] coords = (pendingCoords != null) ? pendingCoords : getCoords();
+        boolean replaced = replaceAll(keys, coords);
+        if (!replaced) {
+            pendingKeys = keys;
+        }
+    }
+
+    /**
+     * Replaces the coordinates, keeping the dimension names. A bundle may set
+     * Coords before Keys; then the coordinates wait until the keys arrive.
+     */
+    public void setCoords(double[][] coords) {
+        String[] keys = (pendingKeys != null) ? pendingKeys : getKeys();
+        boolean replaced = replaceAll(keys, coords);
+        if (!replaced) {
+            pendingCoords = coords;
+        }
+    }
+
+    /**
+     * Makes the subset hold keys[i] -> coords[i] for each i, if both are
+     * there and the same length.
+     *
+     * @return whether the subset was replaced
+     */
+    private boolean replaceAll(String[] keys, double[][] coords) {
+        if (keys == null || coords == null || keys.length != coords.length) {
+            return false;
+        }
+        coordsMap.clear();
+        for (int i = 0; i < keys.length; i++) {
+            coordsMap.put(keys[i], coords[i]);
+        }
+        pendingKeys = null;
+        pendingCoords = null;
+        return true;
+    }
+    // McIDAS-V [3158] end
 
     public boolean isEmtpy() {
         return coordsMap.isEmpty();
