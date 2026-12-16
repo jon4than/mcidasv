@@ -25,9 +25,12 @@
  * You should have received a copy of the GNU Lesser Public License
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
+
 package edu.wisc.ssec.mcidasv.data.hydra;
 
 import visad.*;
+
+import java.rmi.RemoteException;
 
 public class HistogramField {
 
@@ -49,9 +52,10 @@ public class HistogramField {
     public FlatField scatterDensityField;
 
     public HistogramField(FlatField field_0, FlatField field_1,
-            FlatField mask_field,
-            int n_bins, int bin_size)
-            throws Exception {
+                          FlatField mask_field,
+                          int n_bins, int bin_size)
+            throws VisADException, RemoteException {
+
         this.field_0 = field_0;
         this.field_1 = field_1;
         this.mask_field = mask_field;
@@ -79,22 +83,20 @@ public class HistogramField {
         double[] minmax_0 = {Double.MAX_VALUE, -Double.MAX_VALUE};
         double[] minmax_1 = {Double.MAX_VALUE, -Double.MAX_VALUE};
 
-
         if (rangeType == Integer.TYPE) {
-          //Ghansham: Dont do any allocation here. Do based on the individual ranges of fieldX and fieldY respectively
+            //Ghansham: Dont do any allocation here. Do based on the individual ranges of fieldX and fieldY respectively
         } else {
-            indexes = new int[n_bins * n_bins][1];
+            indexes = new int[n_bins * n_bins][];
             count = new int[n_bins * n_bins];
         }
 
-
-        double[][] val = new double[2][1];
-        int[] histIdx = null;
+        int n_samples = 0;
+        int histIdxs[] = null;
 
         if (rangeType == Double.TYPE) {
             double[][] vals_0 = field_0.getValues(false);
             double[][] vals_1 = field_1.getValues(false);
-            int n_samples = vals_0[0].length;
+            n_samples = vals_0[0].length;
             for (int k = 0; k < n_samples; k++) {
                 double v0 = vals_0[0][k];
                 if (v0 < minmax_0[0]) {
@@ -113,25 +115,24 @@ public class HistogramField {
 
             histSet = new Linear2DSet(minmax_0[0], minmax_0[1], n_bins,
                     minmax_1[0], minmax_1[1], n_bins);
-
+            double[][] val = null;
+            val = new double[2][];
+            val[0] = vals_0[0];
+            val[1] = vals_1[0];
+            histIdxs = histSet.doubleToIndex(val);
             for (int k = 0; k < n_samples; k++) {
                 val[0][0] = vals_0[0][k];
                 val[1][0] = vals_1[0][k];
-                histIdx = histSet.doubleToIndex(val);
-                if (histIdx[0] >= 0) {
-                    int len = indexes[histIdx[0]].length;
-                    if (count[histIdx[0]] > len - 1) { //-grow array
-                        int[] tmp = new int[len + bin_size];
-                        System.arraycopy(indexes[histIdx[0]], 0, tmp, 0, len);
-                        indexes[histIdx[0]] = tmp;
-                    }
-                    indexes[histIdx[0]][count[histIdx[0]]++] = k;
+
+                if (histIdxs[k] >= 0) {
+                    count[histIdxs[k]]++;
                 }
             }
-        } else if (rangeType == Float.TYPE) {
+            val = null;
+        } else if (rangeType == Float.TYPE || rangeType == Integer.TYPE) {
             float[][] vals_0 = field_0.getFloats(false);
             float[][] vals_1 = field_1.getFloats(false);
-            int n_samples = vals_0[0].length;
+            n_samples = vals_0[0].length;
             for (int k = 0; k < n_samples; k++) {
                 double v0 = vals_0[0][k];
                 if (v0 < minmax_0[0]) {
@@ -147,80 +148,47 @@ public class HistogramField {
                 }
 
             }
-            histSet = new Linear2DSet(minmax_0[0], minmax_0[1], n_bins, minmax_1[0], minmax_1[1], n_bins);
-            for (int k = 0; k < n_samples; k++) {
-                val[0][0] = vals_0[0][k];
-                val[1][0] = vals_1[0][k];
-                histIdx = histSet.doubleToIndex(val);
-                if (histIdx[0] >= 0) {
-                    int len = indexes[histIdx[0]].length;
-                    if (count[histIdx[0]] > len - 1) { //-grow array
 
-                        int[] tmp = new int[len + bin_size];
-                        System.arraycopy(indexes[histIdx[0]], 0, tmp, 0, len);
-                        indexes[histIdx[0]] = tmp;
-                    }
-                    indexes[histIdx[0]][count[histIdx[0]]++] = k;
-                }
+            if (rangeType == Integer.TYPE) {
+                int startX = (int) minmax_0[0];
+                int endX = (int) minmax_0[1];
+                int startY = (int) minmax_1[0];
+                int endY = (int) minmax_1[1];
+                int lenX = endX - startX + 1;
+                int lenY = endY - startY + 1;
+                histSet = new Linear2DSet(startX, endX, lenX, startY, endY, lenY);
+                //Ghansham:Allocate here based on length of lenghts of XField and YField
+                indexes = new int[lenY * lenX][]; //Ghansham:Dont allocate here if not required.
+                count = new int[lenY * lenX];
+            } else {
+                histSet = new Linear2DSet(minmax_0[0], minmax_0[1], n_bins, minmax_1[0], minmax_1[1], n_bins);
             }
-        } else if (rangeType == Integer.TYPE) {
-            float[][] vals_0 = field_0.getFloats(false);
-            float[][] vals_1 = field_1.getFloats(false);
-            int n_samples = vals_0[0].length;
-            for (int k = 0; k < n_samples; k++) {
-                double v0 = vals_0[0][k];
-                if (v0 < minmax_0[0]) {
-                    minmax_0[0] = v0;
-                } else if (v0 > minmax_0[1]) {
-                    minmax_0[1] = v0;
-                }
-                double v1 = vals_1[0][k];
-                if (v1 < minmax_1[0]) {
-                    minmax_1[0] = v1;
-                } else if (v1 > minmax_1[1]) {
-                    minmax_1[1] = v1;
-                }
-            }
+            float[][] val = null;
+            val = new float[2][];
+            val[0] = vals_0[0];
+            val[1] = vals_1[0];
 
 
-            int startX = (int) minmax_0[0];
-            int endX = (int) minmax_0[1];
-            int startY = (int) minmax_1[0];
-            int endY = (int) minmax_1[1];
-            int lenX = endX - startX + 1;
-            int lenY = endY - startY + 1;
-            histSet = new Linear2DSet(startX, endX, lenX, startY, endY, lenY);
-
-
-
-            //Ghansham:Allocate here based on length of lenghts of XField and YField
-            indexes = new int[lenY * lenX][]; //Ghansham:Dont allocate here if not required.
-            count = new int[lenY * lenX];
-
+            histIdxs = histSet.valueToIndex(val);
             //First calculate frequency of each grey count.
             for (int k = 0; k < n_samples; k++) {
-                val[0][0] = vals_0[0][k];
-                val[1][0] = vals_1[0][k];
-                histIdx = histSet.doubleToIndex(val);
-                if (histIdx[0] >= 0) {
-                    count[histIdx[0]]++;
+                if (histIdxs[k] >= 0) {
+                    count[histIdxs[k]]++;
                 }
             }
+            val = null;
 
-            for (int k = 0; k < n_samples; k++) {
-                val[0][0] = vals_0[0][k];
-                val[1][0] = vals_1[0][k];
-                histIdx = histSet.doubleToIndex(val);
-                if (histIdx[0] >= 0) {
-                    if (indexes[histIdx[0]] == null) { //Tricky stuff is here: encountering a particular grey count first time.
-                        indexes[histIdx[0]] = new int[count[histIdx[0]]]; //Allocating the values based on the frequency of this grey count (calculate earlier). No extra allocation at all
-                        count[histIdx[0]] = 0;  //Resetting the frequency to 0.
-                    }
-                    indexes[histIdx[0]][count[histIdx[0]]++] = k;
+        }
+        for (int k = 0; k < n_samples; k++) {
+            if (histIdxs[k] >= 0) {
+                if (indexes[histIdxs[k]] == null) { //Tricky stuff is here: encountering a particular grey count first time.
+                    indexes[histIdxs[k]] = new int[count[histIdxs[k]]]; //Allocating the values based on the frequency of this grey count (calculate earlier). No extra allocation at all
+                    count[histIdxs[k]] = 0;  //Resetting the frequency to 0.
                 }
+                indexes[histIdxs[k]][count[histIdxs[k]]++] = k;
             }
         }
-
+        histIdxs = null;
 
         set0 = histSet.getLinear1DComponent(0);
         set1 = histSet.getLinear1DComponent(1);
@@ -230,18 +198,17 @@ public class HistogramField {
 
         Linear2DSet dSet = (Linear2DSet) histSet.changeMathType(new RealTupleType(RealType.XAxis, RealType.YAxis));
         scatterDensityField = new FlatField(
-            new FunctionType(((SetType)dSet.getType()).getDomain(), RealType.getRealType("ScatterDensity")), dSet);
+                new FunctionType(((SetType) dSet.getType()).getDomain(), RealType.getRealType("ScatterDensity")), dSet);
         float[][] fltCount = new float[1][count.length];
-        for (int i=0; i<count.length; i++) { 
+        for (int i = 0; i < count.length; i++) {
             fltCount[0][i] = (float) count[i];
             if (count[i] == 0) {
-               fltCount[0][i] = Float.NaN;
-            }
-            else {
-               fltCount[0][i] = (float) java.lang.Math.log((double)fltCount[0][i]);
+                fltCount[0][i] = Float.NaN;
+            } else {
+                fltCount[0][i] = (float) java.lang.Math.log((double) fltCount[0][i]);
             }
         }
-        scatterDensityField.setSamples(fltCount);
+        scatterDensityField.setSamples(fltCount, false);
     }
 
     public FlatField getScatterDensityField() {
@@ -250,10 +217,10 @@ public class HistogramField {
 
     public void markMaskFieldByRange(double[] lowhi_0, double[] lowhi_1, float maskVal)
             throws Exception {
-        reorder((byte)maskVal);
+        reorder((byte) maskVal);
 
-        int[] hist0 = set0.doubleToIndex(new double[][] {{lowhi_0[0], lowhi_0[1]}});
-        int[] hist1 = set1.doubleToIndex(new double[][] {{lowhi_1[0], lowhi_1[1]}});
+        int[] hist0 = set0.doubleToIndex(new double[][]{{lowhi_0[0], lowhi_0[1]}});
+        int[] hist1 = set1.doubleToIndex(new double[][]{{lowhi_1[0], lowhi_1[1]}});
 
         if (hist0[0] < 0) {
             if (lowhi_0[0] < lowhi_0[1]) {
@@ -302,12 +269,7 @@ public class HistogramField {
             h01 = hist0[1];
         }
 
-        for (int k = 0; k < maskRange[0].length; k++) {
-            if (maskRange[0][k] == maskVal) {
-                maskRange[0][k] = Float.NaN;
-                mask[(byte)maskVal][k] = Byte.MAX_VALUE;
-            }
-        }
+        clearMaskField(maskVal);
 
         int lenX = set0.getLengthX();
 
@@ -317,16 +279,16 @@ public class HistogramField {
                 int idx = col_factor + i;
                 for (int k = 0; k < count[idx]; k++) {
                     maskRange[0][indexes[idx][k]] = maskVal;
-                    mask[(byte)maskVal][indexes[idx][k]] = (byte)maskVal;
+                    mask[(byte) maskVal][indexes[idx][k]] = (byte) maskVal;
                 }
             }
         }
 
-        mask_field.setSamples(maskRange, false);
+        mask_field.setSamples(maskRange, true);
     }
 
     public void markMaskFieldByCurve(float[][] curve, float maskVal) throws Exception {
-        reorder((byte)maskVal);
+        reorder((byte) maskVal);
         float[][] samples0 = set0.getSamples();
         float[][] samples1 = set1.getSamples();
 
@@ -487,7 +449,7 @@ public class HistogramField {
 
                                 for (int k = 0; k < count[idx]; k++) {
                                     maskRange[0][indexes[idx][k]] = maskVal;
-                                    mask[(byte)maskVal][indexes[idx][k]] = (byte)maskVal;
+                                    mask[(byte) maskVal][indexes[idx][k]] = (byte) maskVal;
                                 }
                             }
                             if (inside_cnt > 0 && inside_cnt < 4) {
@@ -497,7 +459,7 @@ public class HistogramField {
                                     float yy = vals_1[0][indexes[idx][k]];
                                     if (DelaunayCustom.inside(curve, xx, yy)) {
                                         maskRange[0][indexes[idx][k]] = maskVal;
-                                        mask[(byte)maskVal][indexes[idx][k]] = (byte)maskVal;
+                                        mask[(byte) maskVal][indexes[idx][k]] = (byte) maskVal;
                                     }
                                 }
                             }
@@ -507,7 +469,7 @@ public class HistogramField {
                             if (inside_cnt == 4) {
                                 for (int k = 0; k < count[idx]; k++) {
                                     maskRange[0][indexes[idx][k]] = maskVal;
-                                    mask[(byte)maskVal][indexes[idx][k]] = (byte)maskVal;
+                                    mask[(byte) maskVal][indexes[idx][k]] = (byte) maskVal;
                                 }
                             }
                             if (inside_cnt > 0 && inside_cnt < 4) {
@@ -517,7 +479,7 @@ public class HistogramField {
                                     double yy = vals_1[0][indexes[idx][k]];
                                     if (DelaunayCustom.inside(curve, (float) xx, (float) yy)) {
                                         maskRange[0][indexes[idx][k]] = maskVal;
-                                        mask[(byte)maskVal][indexes[idx][k]] = (byte)maskVal;
+                                        mask[(byte) maskVal][indexes[idx][k]] = (byte) maskVal;
                                     }
                                 }
                             }
@@ -527,40 +489,53 @@ public class HistogramField {
             }
         }
 
-        mask_field.setSamples(maskRange, false);
+        mask_field.setSamples(maskRange, true);
     }
 
     private void reorder(byte maskVal) {
-       order[2] = order[1];
-       order[1] = order[0];
-       order[0] = maskVal;
+        if (order[0] == maskVal) {
+            return;
+        } else if (maskVal == order[1]) {
+            order[1] = order[0];
+            order[0] = maskVal;
+        } else if (maskVal == order[2]) {
+            order[2] = order[1];
+            order[1] = order[0];
+            order[0] = maskVal;
+        } else {
+            order[2] = order[1];
+            order[1] = order[0];
+            order[0] = maskVal;
+        }
     }
 
     public void clearMaskField(float maskVal) {
         for (int k = 0; k < maskRange[0].length; k++) {
             maskRange[0][k] = Float.NaN;
-            mask[(byte)maskVal][k] = Byte.MAX_VALUE;
+            mask[(byte) maskVal][k] = Byte.MAX_VALUE;
         }
 
-        for (int t=0; t<order.length; t++) {
-           if (order[t] == (byte)maskVal) {
-               order[t] = Byte.MAX_VALUE;
-           }
+        byte[] lcl_order = new byte[3];
+        System.arraycopy(order, 0, lcl_order, 0, 3);
+        for (int t = 0; t < lcl_order.length; t++) {
+            if (lcl_order[t] == (byte) maskVal) {
+                lcl_order[t] = Byte.MAX_VALUE;
+            }
         }
 
-        for (int t=order.length-1; t >=0; t--) {
-            if (order[t] != Byte.MAX_VALUE) {
-               for (int k=0; k<maskRange[0].length; k++) {
-                   if (mask[order[t]][k] != Byte.MAX_VALUE) {
-                      maskRange[0][k] = (float) order[t];
-                   }
-               }
+        for (int t = order.length - 1; t >= 0; t--) {
+            if (lcl_order[t] != Byte.MAX_VALUE) {
+                for (int k = 0; k < maskRange[0].length; k++) {
+                    if (mask[lcl_order[t]][k] != Byte.MAX_VALUE) {
+                        maskRange[0][k] = (float) lcl_order[t];
+                    }
+                }
             }
         }
     }
 
     public void resetMaskField(float maskVal) throws Exception {
         clearMaskField(maskVal);
-        mask_field.setSamples(maskRange, false);
+        mask_field.setSamples(maskRange, true);
     }
 }
