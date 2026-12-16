@@ -31,11 +31,11 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 import visad.CoordinateSystem;
 import visad.Linear2DSet;
 
-import java.util.Map;
-
 public interface Navigation {
 
-  public CoordinateSystem getVisADCoordinateSystem(Linear2DSet domain, Map<String, double[]> subset) throws Exception;
+    public CoordinateSystem getVisADCoordinateSystem(Object subset) throws Exception;
+
+    public double[] getEarthLocOfDataCoord(int[] coord) throws Exception;
 
 }
 
