@@ -38,6 +38,8 @@ import visad.Gridded1DSet;
 import visad.Set;
 
 import java.awt.geom.Rectangle2D;
+import java.io.IOException; // McIDAS-V [3158]
+import java.io.ObjectInputStream; // McIDAS-V [3158]
 
 // McIDAS-V [3158] start: use VisAD's projection, as McV did, so data.hydra
 // doesn't depend on edu.wisc.ssec.adapter (to be removed). Same projection;
@@ -122,6 +124,21 @@ public class LongitudeLatitudeCoordinateSystem extends CoordinateSystem {
                 grdLocs, gset_lengths[0], lenY,
                 null, null, null, false, false);
     }
+
+    // McIDAS-V [3158] start: needInterp is new to McV, and deserialization
+    // doesn't run field initializers, so an instance serialized by an earlier
+    // McV (IDV's "Write to Serialized Format", for example) would come back
+    // with needInterp false and use the direct lookup on a geolocation grid
+    // of a different size. Work it out again from the two sets, as the
+    // constructor does.
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        int[] lengths = domainSet.getLengths();
+        int[] gset_lengths = gset.getLengths();
+        boolean sameLengths = (lengths[0] == gset_lengths[0]) && (lengths[1] == gset_lengths[1]);
+        needInterp = !sameLengths;
+    }
+    // McIDAS-V [3158] end
 
     public float[][] toReference(float[][] values) throws VisADException {
 

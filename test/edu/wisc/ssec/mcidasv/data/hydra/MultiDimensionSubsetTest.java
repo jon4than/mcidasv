@@ -172,6 +172,44 @@ class MultiDimensionSubsetTest {
         assertArrayEquals(XTRACK, (double[]) result.get("XTrack"));
     }
 
+    /**
+     * The clone keeps the key order, which background.py relies on when it
+     * sets strides through getCoords()[0] and [1]. Track goes first here
+     * because a HashMap puts XTrack first, so a clone made through a HashMap
+     * would swap them. [3158]
+     */
+    @Test
+    void cloneKeepsTheKeyOrder() {
+        MultiDimensionSubset subset = new MultiDimensionSubset(subsetMap());
+
+        MultiDimensionSubset copy = subset.clone();
+
+        assertArrayEquals(new String[] {"Track", "XTrack"}, copy.getKeys());
+        assertArrayEquals(TRACK, copy.getCoords()[0]);
+        assertArrayEquals(XTRACK, copy.getCoords()[1]);
+    }
+
+    /** As McV's clone did, the clone can be found in its own properties. [3158] */
+    @Test
+    void cloneIsInItsOwnPropertiesUnderKey() {
+        MultiDimensionSubset subset = new MultiDimensionSubset(subsetMap());
+
+        MultiDimensionSubset copy = subset.clone();
+
+        assertSame(copy, copy.getProperty(MultiDimensionSubset.key));
+    }
+
+    /** Changing the clone's coordinates leaves the original alone. */
+    @Test
+    void cloneHasItsOwnArrays() {
+        MultiDimensionSubset subset = new MultiDimensionSubset(subsetMap());
+
+        MultiDimensionSubset copy = subset.clone();
+        copy.getCoords()[0][2] = 99;
+
+        assertArrayEquals(TRACK, subset.getCoords()[0]);
+    }
+
     /** Track first, then XTrack; the arrays are fresh for each call. */
     private static HashMap<String, double[]> subsetMap() {
         LinkedHashMap<String, double[]> map = new LinkedHashMap<>();

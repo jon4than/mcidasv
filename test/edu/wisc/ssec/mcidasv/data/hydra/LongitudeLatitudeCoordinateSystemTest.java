@@ -29,6 +29,12 @@
 package edu.wisc.ssec.mcidasv.data.hydra;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -156,6 +162,41 @@ class LongitudeLatitudeCoordinateSystemTest {
             assertEquals(offsetGridLongitude(OFFSET_ELEMENTS[k]), lonLat[0][k], TOLERANCE, "longitude of point " + k);
             assertEquals(offsetGridLatitude(OFFSET_LINES[k]), lonLat[1][k], TOLERANCE, "latitude of point " + k);
         }
+    }
+
+    /**
+     * A coordinate system serialized before needInterp existed comes back
+     * with it false, since deserialization doesn't run field initializers;
+     * reading it back must work it out again from the sets. Setting it
+     * false before serializing gives the same stream. [3158]
+     */
+    @Test
+    void deserializingRecomputesWhetherToInterpolate() throws Exception {
+        // Geolocation of N_ELEMENTS by N_LINES samples, domain twice as dense
+        // on both axes, so the lengths differ and interpolation is needed.
+        int denseElements = 2 * N_ELEMENTS - 1;
+        int denseLines = 2 * N_LINES - 1;
+        Linear2DSet domain = new Linear2DSet(
+            0, denseElements - 1, denseElements,
+            0, denseLines - 1, denseLines);
+        LongitudeLatitudeCoordinateSystem cs = new LongitudeLatitudeCoordinateSystem(domain, makeNavigationGrid());
+        cs.needInterp = false;
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(cs);
+        }
+        LongitudeLatitudeCoordinateSystem restored;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            restored = (LongitudeLatitudeCoordinateSystem) in.readObject();
+        }
+
+        // Domain point (2, 2) is at geolocation sample (1, 1); the direct
+        // lookup would wrongly return sample (2, 2).
+        float[][] lonLat = restored.toReference(new float[][] {{2f}, {2f}});
+        assertTrue(restored.needInterp, "needInterp after reading back");
+        assertEquals(LON0 + 1, lonLat[0][0], TOLERANCE, "longitude");
+        assertEquals(LAT0 + 1, lonLat[1][0], TOLERANCE, "latitude");
     }
 
     /** Pixel of the first geolocation sample in the offset grid, on both axes. */

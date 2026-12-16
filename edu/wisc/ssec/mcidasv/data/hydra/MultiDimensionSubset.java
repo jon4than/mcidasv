@@ -37,6 +37,7 @@ import ucar.unidata.data.DataSelection;
 // McIDAS-V [3158] end
 
 import java.util.HashMap;
+import java.util.Hashtable; // McIDAS-V [3158]
 import java.util.Iterator;
 import java.util.LinkedHashMap; // McIDAS-V [3158]
 import java.util.Map; // McIDAS-V [3158]
@@ -201,10 +202,29 @@ public class MultiDimensionSubset extends DataSelection {
         return coordsMap.isEmpty();
     }
 
+    // McIDAS-V [3158] start: copy in the subset's own key order (getSubset()
+    // returns a HashMap, which loses it, and getKeys()/getCoords() follow
+    // it), and file the clone in its properties under MultiDimensionSubset.key
+    // as McV's clone did, since HydraCombo, LinearCombo and
+    // MultiSpectralDataSource look subsets up there.
+    //public MultiDimensionSubset clone() {
+    //    MultiDimensionSubset subset = new MultiDimensionSubset(getSubset());
+    //    return subset;
+    //}
     public MultiDimensionSubset clone() {
-        MultiDimensionSubset subset = new MultiDimensionSubset(getSubset());
+        Map<String, double[]> copies = new LinkedHashMap<>();
+        for (Map.Entry<String, double[]> entry : coordsMap.entrySet()) {
+            double[] coordsCopy = entry.getValue().clone();
+            copies.put(entry.getKey(), coordsCopy);
+        }
+        MultiDimensionSubset subset = new MultiDimensionSubset(copies);
+
+        Hashtable props = new Hashtable();
+        props.put(MultiDimensionSubset.key, subset);
+        subset.setProperties(props);
         return subset;
     }
+    // McIDAS-V [3158] end
 
     public String toString() {
         StringBuffer sb = new StringBuffer();
