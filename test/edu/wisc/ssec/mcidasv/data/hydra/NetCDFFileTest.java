@@ -364,6 +364,19 @@ class NetCDFFileTest {
     }
 
     @Test
+    void structureReadOfSeveralValuesTakesTheFirstValueOfAnArrayMember() throws Exception {
+        NetCDFFile reader = openWithRecords();
+
+        // Records 0 to 2, members c and vec. vec's first value in record r is
+        // 400 + 3 * r.
+        int memberC = 2;
+        float[] values = reader.getFloatArray("record",
+            new int[] {0, memberC}, new int[] {3, 2}, new int[] {1, 1});
+
+        assertArrayEquals(new float[] {300, 400, 301, 403, 302, 406}, values);
+    }
+
+    @Test
     void structureReadHonorsStride() throws Exception {
         NetCDFFile reader = openWithRecords();
 

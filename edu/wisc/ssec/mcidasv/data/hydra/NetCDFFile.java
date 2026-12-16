@@ -262,9 +262,18 @@ public class NetCDFFile implements MultiDimensionReader {
                         Object obj = sData.getScalarObject(mem);
                         idx.set(i, j);
                         array.setObject(idx, obj);
-                    } else {
+                    // McIDAS-V [3158] start: a member's whole array only when it is the one
+                    // value asked for; otherwise its first value, as McV did. HYDRA2 replaced
+                    // the result with it whatever the count, losing the other values.
+                    //} else {
+                    } else if (count[0] == 1 && count[1] == 1) {
                         array = sData.getArray(mem);
+                    } else {
+                        Object obj = sData.getScalarObject(mem);
+                        idx.set(i, j);
+                        array.setObject(idx, obj);
                     }
+                    // McIDAS-V [3158] end
                 }
             }
 
@@ -299,9 +308,18 @@ public class NetCDFFile implements MultiDimensionReader {
                         Object obj = sData.getScalarObject(mem);
                         idx.set(i, j);
                         array.setObject(idx, obj);
-                    } else {
+                    // McIDAS-V [3158] start: a member's whole array only when it is the one
+                    // value asked for; otherwise its first value, as McV did. HYDRA2 replaced
+                    // the result with it whatever the count, losing the other values.
+                    //} else {
+                    } else if (count[0] == 1 && count[1] == 1) {
                         array = sData.getArray(mem);
+                    } else {
+                        Object obj = sData.getScalarObject(mem);
+                        idx.set(i, j);
+                        array.setObject(idx, obj);
                     }
+                    // McIDAS-V [3158] end
                 }
             }
 
@@ -336,9 +354,18 @@ public class NetCDFFile implements MultiDimensionReader {
                         Object obj = sData.getScalarObject(mem);
                         idx.set(i, j);
                         array.setObject(idx, obj);
-                    } else {
+                    // McIDAS-V [3158] start: a member's whole array only when it is the one
+                    // value asked for; otherwise its first value, as McV did. HYDRA2 replaced
+                    // the result with it whatever the count, losing the other values.
+                    //} else {
+                    } else if (count[0] == 1 && count[1] == 1) {
                         array = sData.getArray(mem);
+                    } else {
+                        Object obj = sData.getScalarObject(mem);
+                        idx.set(i, j);
+                        array.setObject(idx, obj);
                     }
+                    // McIDAS-V [3158] end
                 }
             }
 
@@ -373,9 +400,18 @@ public class NetCDFFile implements MultiDimensionReader {
                         Object obj = sData.getScalarObject(mem);
                         idx.set(i, j);
                         array.setObject(idx, obj);
-                    } else {
+                    // McIDAS-V [3158] start: a member's whole array only when it is the one
+                    // value asked for; otherwise its first value, as McV did. HYDRA2 replaced
+                    // the result with it whatever the count, losing the other values.
+                    //} else {
+                    } else if (count[0] == 1 && count[1] == 1) {
                         array = sData.getArray(mem);
+                    } else {
+                        Object obj = sData.getScalarObject(mem);
+                        idx.set(i, j);
+                        array.setObject(idx, obj);
                     }
+                    // McIDAS-V [3158] end
                 }
             }
 
@@ -410,9 +446,18 @@ public class NetCDFFile implements MultiDimensionReader {
                         Object obj = sData.getScalarObject(mem);
                         idx.set(i, j);
                         array.setObject(idx, obj);
-                    } else {
+                    // McIDAS-V [3158] start: a member's whole array only when it is the one
+                    // value asked for; otherwise its first value, as McV did. HYDRA2 replaced
+                    // the result with it whatever the count, losing the other values.
+                    //} else {
+                    } else if (count[0] == 1 && count[1] == 1) {
                         array = sData.getArray(mem);
+                    } else {
+                        Object obj = sData.getScalarObject(mem);
+                        idx.set(i, j);
+                        array.setObject(idx, obj);
                     }
+                    // McIDAS-V [3158] end
                 }
             }
 
@@ -449,9 +494,18 @@ public class NetCDFFile implements MultiDimensionReader {
                         Object obj = sData.getScalarObject(mem);
                         idx.set(i, j);
                         array.setObject(idx, obj);
-                    } else { // if size > 1 assume array and just return
+                    // McIDAS-V [3158] start: a member's whole array only when it is the one
+                    // value asked for; otherwise its first value, as McV did. HYDRA2 replaced
+                    // the result with it whatever the count, losing the other values.
+                    //} else { // if size > 1 assume array and just return
+                    } else if (count[0] == 1 && count[1] == 1) {
                         array = sData.getArray(mem);
+                    } else {
+                        Object obj = sData.getScalarObject(mem);
+                        idx.set(i, j);
+                        array.setObject(idx, obj);
                     }
+                    // McIDAS-V [3158] end
                 }
             }
             return array.copyTo1DJavaArray();
