@@ -124,7 +124,7 @@ class IASI_L1C_LonLatNavigationTest {
 
     /** The metadata {@code MultiSpectralDataSource} gives IASI L1C HDF5 files. */
     private static IASI_L1C_SwathAdapter iasiAdapter(InMemoryReader reader) {
-        Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+        HashMap<String, Object> table = new HashMap<>(SwathAdapter.getEmptyMetadataTable());
         table.put("array_name", DATA);
         table.put("lon_array_name", LON);
         table.put("lat_array_name", LAT);

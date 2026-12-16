@@ -122,8 +122,8 @@ class SwathNavigationTest {
     }
 
     /** Swath metadata naming the arrays and dimensions of {@link #swathReader}. */
-    private static Map<String, Object> swathMetadata() {
-        Map<String, Object> metadata = SwathAdapter.getEmptyMetadataTable();
+    private static HashMap<String, Object> swathMetadata() {
+        HashMap<String, Object> metadata = new HashMap<>(SwathAdapter.getEmptyMetadataTable());
         metadata.put("array_name", DATA);
         metadata.put("lon_array_name", LON);
         metadata.put("lat_array_name", LAT);
@@ -195,7 +195,7 @@ class SwathNavigationTest {
         // geolocation lines at pixels 2, 7, 12, 17 and elems at 2, 7, ..., 27
         float[][] geo = linearGeolocation(4, 6, 5, 2, 5, 2);
         InMemoryReader reader = swathReader(20, 30, 4, 6, geo);
-        Map<String, Object> metadata = swathMetadata();
+        HashMap<String, Object> metadata = swathMetadata();
         metadata.put(SwathAdapter.geo_track_skip_name, "5.0");
         metadata.put(SwathAdapter.geo_xtrack_skip_name, "5.0");
         metadata.put(SwathAdapter.geo_track_offset_name, "2.0");
@@ -232,7 +232,7 @@ class SwathNavigationTest {
         // geolocation elems at pixels 0, 5, 10, 15
         float[][] geo = linearGeolocation(10, 4, 1, 0, 5, 0);
         InMemoryReader reader = swathReader(10, 20, 10, 4, geo);
-        Map<String, Object> metadata = swathMetadata();
+        HashMap<String, Object> metadata = swathMetadata();
         metadata.put(SwathAdapter.geo_xtrack_skip_name, "5.0");
         SwathAdapter adapter = new SwathAdapter(reader, metadata);
 
@@ -260,7 +260,7 @@ class SwathNavigationTest {
         InMemoryReader reader = swathReader(6, 8, 6, 8, geo);
         reader.addAttribute(LON, "_FillValue", HDFArray.make(new float[] {-999f}));
         reader.addAttribute(LAT, "_FillValue", HDFArray.make(new float[] {-999f}));
-        Map<String, Object> metadata = swathMetadata();
+        HashMap<String, Object> metadata = swathMetadata();
         metadata.put(SwathAdapter.geo_fillValue_name, "_FillValue");
         SwathAdapter adapter = new SwathAdapter(reader, metadata);
 
@@ -323,7 +323,7 @@ class SwathNavigationTest {
             reader.addAttribute(name, "SCALE_FACTOR", HDFArray.make(new float[] {scale}));
             reader.addAttribute(name, "ADD_OFFSET", HDFArray.make(new float[] {offset}));
         }
-        Map<String, Object> metadata = swathMetadata();
+        HashMap<String, Object> metadata = swathMetadata();
         metadata.put("geo_scale_name", "SCALE_FACTOR");
         metadata.put("geo_offset_name", "ADD_OFFSET");
         SwathAdapter adapter = new SwathAdapter(reader, metadata);

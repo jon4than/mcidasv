@@ -96,7 +96,7 @@ class CrIS_SDR_LonLatNavigationTest {
 
     /** The swath metadata {@code SuomiNPPDataSource} gives CrIS SDR files. */
     private static CrIS_SDR_SwathAdapter crisAdapter(InMemoryReader reader) {
-        Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+        HashMap<String, Object> table = new HashMap<>(SwathAdapter.getEmptyMetadataTable());
         table.put("array_name", DATA);
         table.put("lon_array_name", LON);
         table.put("lat_array_name", LAT);
