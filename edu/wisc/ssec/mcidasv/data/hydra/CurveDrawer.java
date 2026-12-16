@@ -204,6 +204,9 @@ public class CurveDrawer extends LineDrawing {
      */
     protected void dataChange() throws VisADException, RemoteException {
         curves = (UnionSet) getData();
+        // McIDAS-V [3158]: keep notifying the display master, as McV's copy always has
+        // (HYDRA2 dropped this call). PolarOrbitTrackControl and ScatterDisplay use this class.
+        super.dataChange();
     }
 
     /**
@@ -278,9 +281,36 @@ public class CurveDrawer extends LineDrawing {
      */
     protected DataRenderer getDataRenderer() {
 
-        CurveManipulationRendererJ3D curver = new CurveManipulationRendererJ3D();
-        curver.setGreedy(false);
-        return curver;
+        // McIDAS-V [3158] start: HYDRA2 always returned a non-greedy manipulation
+        // renderer, which made curves editable even after setDrawingEnabled(false)
+        // (PolarOrbitTrackControl's orbit lines and coverage circles) and gave J2D
+        // displays a J3D renderer. Choose the renderer as McV always has, and keep
+        // HYDRA2's non-greedy setting for the manipulable J3D case, so other
+        // manipulable things in the display can still get right-clicks.
+        // CurveManipulationRendererJ3D curver = new CurveManipulationRendererJ3D();
+        // curver.setGreedy(false);
+        // return curver;
+        LocalDisplay display = getDisplay();
+        boolean isJ2D = display.getDisplayRenderer() instanceof DisplayRendererJ2D;
+
+        DataRenderer renderer;
+        if (isManipulable()) {
+            if (isJ2D) {
+                renderer = new CurveManipulationRendererJ2D();
+            } else {
+                CurveManipulationRendererJ3D curver = new CurveManipulationRendererJ3D();
+                curver.setGreedy(false);
+                renderer = curver;
+            }
+        } else {
+            if (isJ2D) {
+                renderer = new DefaultRendererJ2D();
+            } else {
+                renderer = new DefaultRendererJ3D();
+            }
+        }
+        return renderer;
+        // McIDAS-V [3158] end
         /**
          LocalDisplay display = getDisplay();
 

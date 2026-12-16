@@ -26,6 +26,33 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
+// McIDAS-V [3158]: keep the original VisAD notice, which HYDRA2 dropped.
+//
+// MyRubberBandBoxRendererJ3D.java
+//
+
+/*
+VisAD system for interactive analysis and visualization of numerical
+data.  Copyright (C) 1996 - 2002 Bill Hibbard, Curtis Rueden, Tom
+Rink, Dave Glowacki, Steve Emmerson, Tom Whittaker, Don Murray, and
+Tommy Jasmin.
+
+This library is free software; you can redistribute it and/or
+modify it under the terms of the GNU Library General Public
+License as published by the Free Software Foundation; either
+version 2 of the License, or (at your option) any later version.
+
+This library is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+Library General Public License for more details.
+
+You should have received a copy of the GNU Library General Public
+License along with this library; if not, write to the Free
+Software Foundation, Inc., 59 Temple Place - Suite 330, Boston,
+MA 02111-1307, USA
+*/
+
 package edu.wisc.ssec.mcidasv.data.hydra;
 
 import java.rmi.RemoteException;
@@ -37,6 +64,10 @@ import javax.media.j3d.BranchGroup;
 import javax.media.j3d.GeometryArray;
 import javax.media.j3d.Group;
 import javax.media.j3d.Shape3D;
+
+// McIDAS-V [2782]: log instead of printing stack traces
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import visad.BadDirectManipulationException;
 import visad.CoordinateSystem;
@@ -64,6 +95,10 @@ import visad.java3d.DisplayImplJ3D;
 import visad.java3d.ShadowTypeJ3D;
 
 public class MyRubberBandBoxRendererJ3D extends DirectManipulationRendererJ3D {
+
+    // McIDAS-V [2782]: log instead of printing stack traces
+    private static final Logger logger =
+        LoggerFactory.getLogger(MyRubberBandBoxRendererJ3D.class);
 
     private RealType x = null;
     private RealType y = null;
@@ -376,15 +411,20 @@ public class MyRubberBandBoxRendererJ3D extends DirectManipulationRendererJ3D {
             ref.setData(set);
             link.clearData();
         } // end try
-        catch (VisADException e) {
-            // do nothing
-            System.out.println("release_direct " + e);
-            e.printStackTrace();
-        } catch (RemoteException e) {
-            // do nothing
-            System.out.println("release_direct " + e);
-            e.printStackTrace();
+        // McIDAS-V [2782] start: log instead of printing stack traces
+        // catch (VisADException e) {
+        //     // do nothing
+        //     System.out.println("release_direct " + e);
+        //     e.printStackTrace();
+        // } catch (RemoteException e) {
+        //     // do nothing
+        //     System.out.println("release_direct " + e);
+        //     e.printStackTrace();
+        // }
+        catch (VisADException | RemoteException e) {
+            logger.error("problem in release_direct", e);
         }
+        // McIDAS-V [2782] end
     }
 
     public void stop_direct() {
@@ -597,7 +637,9 @@ public class MyRubberBandBoxRendererJ3D extends DirectManipulationRendererJ3D {
         } // end try
         catch (VisADException e) {
             // do nothing
-            e.printStackTrace();
+            // McIDAS-V [2782]: log instead of printing stack traces
+            // e.printStackTrace();
+            logger.trace("problem in drag_direct", e);
         }
     }
 
