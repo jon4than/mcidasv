@@ -125,9 +125,20 @@ public class LongitudeLatitudeCoordinateSystem extends CoordinateSystem {
 
     public float[][] toReference(float[][] values) throws VisADException {
 
+        // McIDAS-V [3158] start: look up directly only when every point is a
+        // geolocation sample; see allOnGeolocationGrid. The grid positions are
+        // computed once and handed to the lookup, or the check costs most of
+        // the time the lookup saves.
+        //if (!needInterp) {
+        //    return toReferenceNoInterp(values);
+        //}
         if (!needInterp) {
-            return toReferenceNoInterp(values);
+            float[][] gridCoords = domainSet.valueToGrid(values);
+            if (allOnGeolocationGrid(gridCoords)) {
+                return toReferenceNoInterp(gridCoords);
+            }
         }
+        // McIDAS-V [3158] end
 
         float[][] coords = domainSet.valueToGrid(values);
         coords = subSet.gridToValue(coords);
@@ -192,8 +203,57 @@ public class LongitudeLatitudeCoordinateSystem extends CoordinateSystem {
         return coords;
     }
 
-    private float[][] toReferenceNoInterp(float[][] values) throws VisADException {
-        float[][] coords = domainSet.valueToGrid(values);
+    // McIDAS-V [3158] start: HYDRA2 used the direct lookup (toReferenceNoInterp)
+    // whenever the navigation domain and the geolocation grid have the same
+    // lengths, but the points asked for can still fall between geolocation
+    // samples, and the lookup then truncates them to the sample before. For
+    // MODIS 1 km data at stride 10 the data are at pixels 0, 10, 20, ... and
+    // the 5 km geolocation at pixels 2, 12, 22, ..., so every pixel got the
+    // location of a sample up to 8 pixels earlier (up to 0.4 degrees at the
+    // swath edge). Interpolating at a sample returns that sample exactly, so
+    // the lookup is only a shortcut, worth keeping because it takes about
+    // half the time for full-resolution geolocation (VIIRS, AIRS, CrIS).
+    /**
+     * Whether every point is exactly on a geolocation sample: a whole-number
+     * grid position inside the grid on both axes.
+     *
+     * @param gridCoords Points as grid positions in {@code domainSet}:
+     *                   {@code gridCoords[0]} along the first axis,
+     *                   {@code gridCoords[1]} along the second. When the
+     *                   direct lookup is enabled, {@code domainSet} and the
+     *                   geolocation grid have the same lengths, so these are
+     *                   also positions in the geolocation grid.
+     * @return {@code true} if the direct lookup gives the same locations as
+     *         interpolation.
+     */
+    private boolean allOnGeolocationGrid(float[][] gridCoords) {
+        int[] lens = gset.getLengths();
+        for (int axis = 0; axis < 2; axis++) {
+            float lastIndex = lens[axis] - 1;
+            for (float position : gridCoords[axis]) {
+                // NaN (a point outside the domain) fails this test too
+                boolean insideGrid = (position >= 0) && (position <= lastIndex);
+                if (!insideGrid) {
+                    return false;
+                }
+                // The cast is safe inside the grid, and much cheaper than
+                // Math.floor, which matters here: this runs for every point.
+                boolean wholeNumber = ((int) position == position);
+                if (!wholeNumber) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+    // McIDAS-V [3158] end
+
+    // McIDAS-V [3158]: takes grid positions in domainSet, which toReference
+    // has already computed, rather than domain values. The lookup fills in
+    // and returns the same array.
+    //private float[][] toReferenceNoInterp(float[][] values) throws VisADException {
+    //    float[][] coords = domainSet.valueToGrid(values);
+    private float[][] toReferenceNoInterp(float[][] coords) throws VisADException {
 
         int[] lens = gset.getLengths();
         int lenX = lens[0];
@@ -258,7 +318,10 @@ public class LongitudeLatitudeCoordinateSystem extends CoordinateSystem {
 
     public double[][] toReference(double[][] values) throws VisADException {
         float[][] coords = domainSet.valueToGrid(Set.doubleToFloat(values));
-        if (!needInterp) {
+        // McIDAS-V [3158]: look up directly only when every point is a
+        // geolocation sample; see allOnGeolocationGrid.
+        //if (!needInterp) {
+        if (!needInterp && allOnGeolocationGrid(coords)) {
             // McIDAS-V [3158]: pass the domain values, not the grid coordinates
             // just computed from them. toReferenceNoInterp converts to grid
             // coordinates itself, so converting twice gave wrong locations

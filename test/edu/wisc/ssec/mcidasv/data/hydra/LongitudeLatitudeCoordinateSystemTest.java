@@ -122,10 +122,104 @@ class LongitudeLatitudeCoordinateSystemTest {
     }
 
     /**
+     * Points between geolocation samples are interpolated, even when the
+     * navigation domain and the geolocation grid have the same lengths (which
+     * turns on HYDRA2's direct lookup). This is MODIS 1 km data at stride 10:
+     * the data are at pixels 0, 10, 20, ... but the 5 km geolocation, and so
+     * the navigation domain, at pixels 2, 12, 22, ... [3158]
+     */
+    @Test
+    void floatToReferenceInterpolatesBetweenSamplesOfAnOffsetGrid() throws Exception {
+        LongitudeLatitudeCoordinateSystem cs = makeOffsetCoordinateSystem();
+
+        float[][] lonLat = cs.toReference(new float[][] {OFFSET_ELEMENTS.clone(), OFFSET_LINES.clone()});
+
+        for (int k = 0; k < OFFSET_ELEMENTS.length; k++) {
+            assertEquals(offsetGridLongitude(OFFSET_ELEMENTS[k]), lonLat[0][k], TOLERANCE, "longitude of point " + k);
+            assertEquals(offsetGridLatitude(OFFSET_LINES[k]), lonLat[1][k], TOLERANCE, "latitude of point " + k);
+        }
+    }
+
+    /** As {@link #floatToReferenceInterpolatesBetweenSamplesOfAnOffsetGrid}, for doubles. */
+    @Test
+    void doubleToReferenceInterpolatesBetweenSamplesOfAnOffsetGrid() throws Exception {
+        LongitudeLatitudeCoordinateSystem cs = makeOffsetCoordinateSystem();
+        double[][] points = new double[2][OFFSET_ELEMENTS.length];
+        for (int k = 0; k < OFFSET_ELEMENTS.length; k++) {
+            points[0][k] = OFFSET_ELEMENTS[k];
+            points[1][k] = OFFSET_LINES[k];
+        }
+
+        double[][] lonLat = cs.toReference(points);
+
+        for (int k = 0; k < OFFSET_ELEMENTS.length; k++) {
+            assertEquals(offsetGridLongitude(OFFSET_ELEMENTS[k]), lonLat[0][k], TOLERANCE, "longitude of point " + k);
+            assertEquals(offsetGridLatitude(OFFSET_LINES[k]), lonLat[1][k], TOLERANCE, "latitude of point " + k);
+        }
+    }
+
+    /** Pixel of the first geolocation sample in the offset grid, on both axes. */
+    private static final int OFFSET_FIRST_PIXEL = 2;
+
+    /** Pixels between geolocation samples in the offset grid, on both axes. */
+    private static final int OFFSET_SPACING = 10;
+
+    /**
+     * Data pixels checked against the offset grid, as (element, line) pairs:
+     * 10 and 27 are between samples (grid positions 0.8 and 2.5), 12 is on
+     * one (position 1), so a call mixes both kinds of point.
+     */
+    private static final float[] OFFSET_ELEMENTS = {10f, 27f, 12f};
+    private static final float[] OFFSET_LINES = {10f, 25f, 12f};
+
+    /** Longitude in the offset grid: 1 degree per geolocation sample. */
+    private static double offsetGridLongitude(float element) {
+        double gridPosition = (element - OFFSET_FIRST_PIXEL) / (double) OFFSET_SPACING;
+        return LON0 + gridPosition;
+    }
+
+    /** Latitude in the offset grid: 1 degree per geolocation sample. */
+    private static double offsetGridLatitude(float line) {
+        double gridPosition = (line - OFFSET_FIRST_PIXEL) / (double) OFFSET_SPACING;
+        return LAT0 + gridPosition;
+    }
+
+    /**
+     * The same N_ELEMENTS by N_LINES geolocation grid as
+     * {@link #makeCoordinateSystem}, but with sample (i, j) at pixel
+     * (OFFSET_FIRST_PIXEL + OFFSET_SPACING * i, OFFSET_FIRST_PIXEL + OFFSET_SPACING * j),
+     * as SwathNavigation builds the navigation domain for MODIS 1 km data.
+     */
+    private static LongitudeLatitudeCoordinateSystem makeOffsetCoordinateSystem() throws VisADException {
+        int lastElement = OFFSET_FIRST_PIXEL + OFFSET_SPACING * (N_ELEMENTS - 1);
+        int lastLine = OFFSET_FIRST_PIXEL + OFFSET_SPACING * (N_LINES - 1);
+        Linear2DSet domain = new Linear2DSet(
+            OFFSET_FIRST_PIXEL, lastElement, N_ELEMENTS,
+            OFFSET_FIRST_PIXEL, lastLine, N_LINES);
+
+        LongitudeLatitudeCoordinateSystem cs = new LongitudeLatitudeCoordinateSystem(domain, makeNavigationGrid());
+        return cs;
+    }
+
+    /**
      * Navigation grid of N_ELEMENTS by N_LINES points, element varying
      * fastest, so point (i, j) is sample i + N_ELEMENTS * j.
      */
     private static LongitudeLatitudeCoordinateSystem makeCoordinateSystem() throws VisADException {
+        Linear2DSet domain = new Linear2DSet(
+            FIRST_ELEMENT, FIRST_ELEMENT + N_ELEMENTS - 1, N_ELEMENTS,
+            FIRST_LINE, FIRST_LINE + N_LINES - 1, N_LINES);
+
+        LongitudeLatitudeCoordinateSystem cs = new LongitudeLatitudeCoordinateSystem(domain, makeNavigationGrid());
+        return cs;
+    }
+
+    /**
+     * Geolocation of N_ELEMENTS by N_LINES samples, element varying fastest,
+     * so sample (i, j) is at index i + N_ELEMENTS * j and at longitude
+     * LON0 + i, latitude LAT0 + j.
+     */
+    private static Gridded2DSet makeNavigationGrid() throws VisADException {
         int nPoints = N_ELEMENTS * N_LINES;
         float[][] lonLat = new float[2][nPoints];
         for (int j = 0; j < N_LINES; j++) {
@@ -137,13 +231,7 @@ class LongitudeLatitudeCoordinateSystemTest {
         }
         Gridded2DSet navigation = new Gridded2DSet(
             RealTupleType.SpatialEarth2DTuple, lonLat, N_ELEMENTS, N_LINES);
-
-        Linear2DSet domain = new Linear2DSet(
-            FIRST_ELEMENT, FIRST_ELEMENT + N_ELEMENTS - 1, N_ELEMENTS,
-            FIRST_LINE, FIRST_LINE + N_LINES - 1, N_LINES);
-
-        LongitudeLatitudeCoordinateSystem cs = new LongitudeLatitudeCoordinateSystem(domain, navigation);
-        return cs;
+        return navigation;
     }
 
     private static float[][] domainPointsFloat() {
