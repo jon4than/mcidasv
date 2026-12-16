@@ -36,10 +36,7 @@ import visad.Set;
 
 public class CrIS_SDR_SwathAdapter extends SwathAdapter {
 
-   public CrIS_SDR_SwathAdapter() {
-   }
-
-   public CrIS_SDR_SwathAdapter(MultiDimensionReader reader, Map<String, Object> metadata) {
+   public CrIS_SDR_SwathAdapter(MultiDimensionReader reader, HashMap<String, Object> metadata) {
      super(reader, metadata);
    }
 
@@ -50,7 +47,9 @@ public class CrIS_SDR_SwathAdapter extends SwathAdapter {
      setXTrackLength(len *= 9);
    }
 
-   public FlatField getData(Map<String, double[]> subset) throws Exception {
+   @Override
+   public FlatField getData(Object subsetObject) throws Exception {
+     Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
 
      Set domainSet = makeDomain(subset);
 

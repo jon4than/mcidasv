@@ -188,15 +188,26 @@ public class SwathAdapter extends GeoSfcAdapter {
                  the individual rangeProcessors are set into the aggregation reader.
          */
         try {
+            // McIDAS-V [3158] start: McV's GranuleAggregation has no
+            // getPreProcessor yet, so keep McV's logic until it is merged: for
+            // an aggregation, McV's RangeProcessor factory makes an
+            // AggregationRangeProcessor that registers itself with the reader.
+            //if (!(reader instanceof GranuleAggregation)) {
+            //    RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
+            //    setRangeProcessor(rangeProcessor);
+            //} else if (((GranuleAggregation) reader).getPreProcessor(arrayName) == null) {
+            //    RangeProcessor.createRangeProcessor(reader, metadata);
+            //}
+            RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
             if (!(reader instanceof GranuleAggregation)) {
-                RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
                 setRangeProcessor(rangeProcessor);
-            } else if (((GranuleAggregation) reader).getPreProcessor(arrayName) == null) {
-                RangeProcessor.createRangeProcessor(reader, metadata);
             }
+            // McIDAS-V [3158] end
         } catch (Exception e) {
-            System.out.println("RangeProcessor failed to create");
-            e.printStackTrace();
+            // McIDAS-V [3158]: log with the stack trace
+            //System.out.println("RangeProcessor failed to create");
+            //e.printStackTrace();
+            logger.error("RangeProcessor failed to create", e);
         }
 
 
@@ -205,14 +216,18 @@ public class SwathAdapter extends GeoSfcAdapter {
             RealTupleType domainTupType = new RealTupleType(domainRealTypes[0], domainRealTypes[1]);
             swathDomain = new Linear2DSet(domainTupType, 0, lengths[0] - 1, lengths[0], 0, lengths[1] - 1, lengths[1]);
         } catch (Exception e) {
-            logger.error("Navigation failed to create");
-            logger.error(e.getMessage());
+            // McIDAS-V [3158]: log with the stack trace
+            //logger.error("Navigation failed to create");
+            //logger.error(e.getMessage());
+            logger.error("Navigation failed to create", e);
         }
 
         if (XTrackLen <= 256) {
             default_stride = 1;
         } else {
-            default_stride = (int) XTrackLen / 256;
+            // McIDAS-V [2139]: round rather than truncate (kept in [3158])
+            //default_stride = (int) XTrackLen / 256;
+            default_stride = Math.round((float) XTrackLen / 256.0f);
         }
 
         /* force default stride even */

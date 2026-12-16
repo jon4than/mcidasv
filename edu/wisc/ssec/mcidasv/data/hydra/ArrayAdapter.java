@@ -56,7 +56,7 @@ public class ArrayAdapter extends MultiDimensionAdapter {
    public ArrayAdapter() {
    }
 
-   public ArrayAdapter(MultiDimensionReader reader, Map<String, Object> metadata) {
+   public ArrayAdapter(MultiDimensionReader reader, HashMap<String, Object> metadata) {
      super(reader, metadata);
      init();
    }
@@ -101,7 +101,9 @@ public class ArrayAdapter extends MultiDimensionAdapter {
      return ftype;
    }
 
-   public GriddedSet makeDomain(Map<String, double[]> subset) throws Exception {
+   @Override
+   public GriddedSet makeDomain(Object subsetObject) throws Exception {
+     Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
      if (subset == null) {
         subset = getDefaultSubset();
      }
@@ -139,8 +141,9 @@ public class ArrayAdapter extends MultiDimensionAdapter {
      return new_domain;
    }
 
-   public Map<String, double[]> getDefaultSubset() {
-     Map<String, double[]> map = getEmptySubset();
+   @Override
+   public HashMap<String, double[]> getDefaultSubset() {
+     HashMap<String, double[]> map = getEmptySubset();
      for (int i=0; i<array_rank; i++) {
        double[] coords = map.get(dimNameMap.get(array_dim_names[i]));
        coords[0] = 0;
@@ -150,8 +153,8 @@ public class ArrayAdapter extends MultiDimensionAdapter {
      return map;
    }
 
-   public Map<String, double[]> getEmptySubset() {
-     Map<String, double[]> subset = new HashMap<>();
+   public HashMap<String, double[]> getEmptySubset() {
+     HashMap<String, double[]> subset = new HashMap<>();
      for (int i=0; i<array_rank; i++) {
        subset.put(dimNameMap.get(array_dim_names[i]), new double[3]);
      }

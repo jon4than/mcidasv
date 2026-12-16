@@ -36,10 +36,7 @@ import visad.Set;
 
 public class IASI_L1C_SwathAdapter extends SwathAdapter {
 
-   public IASI_L1C_SwathAdapter() {
-   }
-
-   public IASI_L1C_SwathAdapter(MultiDimensionReader reader, Map<String, Object> metadata) {
+   public IASI_L1C_SwathAdapter(MultiDimensionReader reader, HashMap<String, Object> metadata) {
      super(reader, metadata);
    }
 
@@ -50,7 +47,9 @@ public class IASI_L1C_SwathAdapter extends SwathAdapter {
      setXTrackLength( len /= 2);
    }
 
-   public FlatField getData(Map<String, double[]> subset) throws Exception {
+   @Override
+   public FlatField getData(Object subsetObject) throws Exception {
+     Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
      Set domainSet = makeDomain(subset);
 
      Map<String, double[]> new_subset = new HashMap<>(subset);

@@ -36,7 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -215,8 +214,6 @@ class SwathAdapterTest {
      * A caller that keeps one subset map and changes its coordinates between
      * calls must get the domain of the new coordinates.
      */
-    @Disabled("Known bug: McV's makeDomain keeps a reference to the caller's map as its last subset, "
-        + "so the changed map compares equal to itself and the old domain comes back [3158]")
     @Test
     void changingTheSameSubsetMapGivesTheNewDomain() throws Exception {
         SwathAdapter adapter = new SwathAdapter(swathReader(6, 12), swathMetadata());
@@ -229,6 +226,36 @@ class SwathAdapterTest {
 
         assertArrayEquals(new double[] {1, 3, 3}, firstLastLength(domain, TRACK_COMPONENT));
         assertArrayEquals(new double[] {2, 6, 3}, firstLastLength(domain, XTRACK_COMPONENT));
+    }
+
+    /**
+     * HYDRA2's SwathAdapter can take geolocation from a second reader, for
+     * products whose geolocation is in a separate file.
+     */
+    @Test
+    void separateGeolocationReaderIsTheOneNavigationReads() throws Exception {
+        InMemoryReader geoReader = swathReader(6, 12);
+        InMemoryReader dataReader = new InMemoryReader();
+        dataReader.addArray(DATA, new String[] {"line", "elem"}, new int[] {6, 12}, new float[6 * 12]);
+        SwathAdapter adapter = new SwathAdapter(dataReader, swathMetadata(), geoReader);
+
+        Linear2DSet domain = (Linear2DSet) adapter.makeDomain(subset(new double[] {0, 5, 1}, new double[] {0, 11, 1}));
+
+        assertSame(geoReader, adapter.getGeoReader());
+        assertEquals(1, geoReader.readsOf(LON).size());
+        float[] lonLat = locate(domain, 2, 7);
+        assertEquals(-100.0 + 0.01 * 7, lonLat[0], 1.0e-5);
+        assertEquals(30.0 + 0.01 * 2, lonLat[1], 1.0e-5);
+    }
+
+    @Test
+    void datasetDomainIsTheWholeSwath() throws Exception {
+        SwathAdapter adapter = new SwathAdapter(swathReader(6, 12), swathMetadata());
+
+        Linear2DSet domain = adapter.getDatasetDomain();
+
+        assertArrayEquals(new double[] {0, 5, 6}, firstLastLength(domain, TRACK_COMPONENT));
+        assertArrayEquals(new double[] {0, 11, 12}, firstLastLength(domain, XTRACK_COMPONENT));
     }
 
     /**

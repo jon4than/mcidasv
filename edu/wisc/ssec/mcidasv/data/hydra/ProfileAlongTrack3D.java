@@ -27,6 +27,7 @@
  */
 
 package edu.wisc.ssec.mcidasv.data.hydra;
+import java.util.HashMap;
 import java.util.Map;
 
 import ucar.ma2.DataType;
@@ -46,7 +47,7 @@ public class ProfileAlongTrack3D extends MultiDimensionAdapter {
 
 
   public ProfileAlongTrack3D(ProfileAlongTrack adapter2D) {
-    super(adapter2D.getReader(), adapter2D.getMetadata());
+    super(adapter2D.getReader(), (HashMap<String, Object>) adapter2D.getMetadata());
     this.adapter2D = adapter2D;
     this.reader = adapter2D.getReader();
     rangeProcessor = adapter2D.getRangeProcessor();
@@ -64,15 +65,17 @@ public class ProfileAlongTrack3D extends MultiDimensionAdapter {
   }
 
 
-  public Set makeDomain(Map<String, double[]> subset) throws Exception {
+  @Override
+  public Set makeDomain(Object subsetObject) throws Exception {
+    Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
     double[] vert_coords = subset.get(ProfileAlongTrack.vertDim_name);
     double[] track_coords = subset.get(ProfileAlongTrack.trackDim_name);
 
     int vert_idx = adapter2D.getVertIdx();
     int track_idx = adapter2D.getTrackIdx();
 
-    String lonArrayName = (String)getMetadata().get(ProfileAlongTrack.longitude_name);
-    String latArrayName = (String)getMetadata().get(ProfileAlongTrack.latitude_name);
+    String lonArrayName = (String)((Map<String, Object>) getMetadata()).get(ProfileAlongTrack.longitude_name);
+    String latArrayName = (String)((Map<String, Object>) getMetadata()).get(ProfileAlongTrack.latitude_name);
 
     int[] start = null;
     int[] count = null;
@@ -135,19 +138,24 @@ public class ProfileAlongTrack3D extends MultiDimensionAdapter {
   }
   
 
-  public Map<String, double[]> getDefaultSubset() {
+  @Override
+  public HashMap<String, double[]> getDefaultSubset() {
     return adapter2D.getDefaultSubset();
   }
 
-  public Map<String, double[]> getSubsetFromLonLatRect(Map<String, double[]> subset, double minLat, double maxLat, double minLon, double maxLon) {
+  @Override
+  public HashMap getSubsetFromLonLatRect(HashMap subsetMap, double minLat, double maxLat, double minLon, double maxLon) {
+    HashMap<String, double[]> subset = subsetMap;
     return adapter2D.getSubsetFromLonLatRect(subset, minLat, maxLat, minLon, maxLon);
   }
 
-  public Map<String, double[]> getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon) {
+  @Override
+  public HashMap getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon) {
     return adapter2D.getSubsetFromLonLatRect(minLat, maxLat, minLon, maxLon);
   }
 
-  public Map<String, double[]> getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon, int xStride, int yStride, int zStride) {
+  @Override
+  public HashMap getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon, int xStride, int yStride, int zStride) {
     return adapter2D.getSubsetFromLonLatRect(minLat, maxLat, minLon, maxLon, xStride, yStride, zStride);
   }
 

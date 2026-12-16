@@ -32,6 +32,7 @@ import java.awt.geom.Rectangle2D;
 import java.rmi.RemoteException;
 import java.util.Iterator;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -173,11 +174,15 @@ public class MultiSpectralData extends MultiDimensionAdapter {
     return convertImage(image, channel, paramName);
   }
 
-  public FlatField getData(Map<String, double[]> subset) throws Exception {
+  @Override
+  public FlatField getData(Object subsetObject) throws Exception {
+    Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
     return getImage(subset);
   }
 
-  public Set makeDomain(Map<String, double[]> subset) throws Exception {
+  @Override
+  public Set makeDomain(Object subsetObject) throws Exception {
+    Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
     throw new Exception("makeDomain unimplented");
   } 
 
@@ -317,7 +322,7 @@ public class MultiSpectralData extends MultiDimensionAdapter {
     if (lon > 180) lon -= 360f;
     float[][] xy = cs.fromReference(new float[][] {{lon}, {lat}});
     if ((Float.isNaN(xy[0][0])) || Float.isNaN(xy[1][0])) return null;
-    Set domain = swathAdapter.getSwathDomain();
+    Set domain = swathAdapter.getDatasetDomain();
     int[] idx = domain.valueToIndex(xy);
     xy = domain.indexToValue(idx);
     int[] coords = new int[2];
@@ -728,8 +733,9 @@ public class MultiSpectralData extends MultiDimensionAdapter {
     return new_values;
   }
 
-  public Map<String, double[]> getDefaultSubset() {
-    Map<String, double[]> subset = swathAdapter.getDefaultSubset();
+  @Override
+  public HashMap<String, double[]> getDefaultSubset() {
+    HashMap<String, double[]> subset = swathAdapter.getDefaultSubset();
     double chanIdx=0;
 
     try {

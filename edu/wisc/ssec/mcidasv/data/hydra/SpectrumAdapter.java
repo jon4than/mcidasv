@@ -67,8 +67,8 @@ public class SpectrumAdapter extends MultiDimensionAdapter {
   public static String bandNames = "bandNames";
 
 
-  public static Map<String, Object> getEmptyMetadataTable() {
-    Map<String, Object> metadata = new HashMap<>();
+  public static HashMap<String, Object> getEmptyMetadataTable() {
+    HashMap<String, Object> metadata = new HashMap<>();
     metadata.put(array_name, null);
     metadata.put(range_name, null);
     metadata.put(channelIndex_name, null);
@@ -91,8 +91,8 @@ public class SpectrumAdapter extends MultiDimensionAdapter {
     return metadata;
   }
 
-  public static Map<String, double[]> getEmptySubset() {
-    Map<String, double[]> subset = new HashMap<>();
+  public static HashMap<String, double[]> getEmptySubset() {
+    HashMap<String, double[]> subset = new HashMap<>();
     subset.put(x_dim_name, new double[3]);
     subset.put(y_dim_name, new double[3]);
     subset.put(channelIndex_name, new double[3]);
@@ -112,7 +112,7 @@ public class SpectrumAdapter extends MultiDimensionAdapter {
   Map<String, Float> bandNameMap = null;
   boolean hasBandNames = false;
 
-  public SpectrumAdapter(MultiDimensionReader reader, Map<String, Object> metadata) {
+  public SpectrumAdapter(MultiDimensionReader reader, HashMap<String, Object> metadata) {
     super(reader, metadata);
     this.init();
   }
@@ -170,7 +170,9 @@ public class SpectrumAdapter extends MultiDimensionAdapter {
     }
   }
 
-  public Set makeDomain(Map<String, double[]> subset) throws Exception {
+  @Override
+  public Set makeDomain(Object subsetObject) throws Exception {
+    Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
     return domainSet;
   }
 
@@ -240,8 +242,9 @@ public class SpectrumAdapter extends MultiDimensionAdapter {
     return sorted_range;
   }
 
-  public Map<String, double[]> getDefaultSubset() {
-    Map<String, double[]> subset = SpectrumAdapter.getEmptySubset();
+  @Override
+  public HashMap<String, double[]> getDefaultSubset() {
+    HashMap<String, double[]> subset = SpectrumAdapter.getEmptySubset();
     
     double[] coords = (double[])subset.get(y_dim_name);
     coords[0] = 1.0;

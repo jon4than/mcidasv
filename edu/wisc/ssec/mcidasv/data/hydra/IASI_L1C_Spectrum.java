@@ -44,7 +44,7 @@ public class IASI_L1C_Spectrum extends SpectrumAdapter {
 
   public Map<String, double[]> new_subset = new HashMap<>();
 
-  public IASI_L1C_Spectrum(MultiDimensionReader reader, Map<String, Object> metadata) {
+  public IASI_L1C_Spectrum(MultiDimensionReader reader, HashMap<String, Object> metadata) {
     super(reader, metadata);
   }
 
@@ -62,7 +62,9 @@ public class IASI_L1C_Spectrum extends SpectrumAdapter {
   }
 
    
-  public FlatField getData(Map<String, double[]> subset) throws Exception {
+  @Override
+  public FlatField getData(Object subsetObject) throws Exception {
+     Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
      new_subset.putAll(subset);
 
      double[] xx = subset.get(SpectrumAdapter.x_dim_name);
@@ -97,7 +99,9 @@ public class IASI_L1C_Spectrum extends SpectrumAdapter {
      return super.getData(new_subset);
    }
 
-  public float[] processRange(short[] range, Map<String, double[]> subset) {
+  @Override
+
+  public float[] processRange(short[] range, Object subset) {
     return IASI_L1C_Utility.getDecodedIASISpectra(range, null);
   }
 

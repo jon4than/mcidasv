@@ -1428,8 +1428,8 @@ public class SuomiNPPDataSource extends HydraDataSource {
     	while (iterator.hasNext()) {
     		String pStr = iterator.next();
     		logger.debug("Working on adapter number " + (pIdx + 1) + ": " + pStr);
-        	Map<String, Object> swathTable = SwathAdapter.getEmptyMetadataTable();
-        	Map<String, Object> spectTable = SpectrumAdapter.getEmptyMetadataTable();
+        	HashMap<String, Object> swathTable = SwathAdapter.getEmptyMetadataTable();
+        	HashMap<String, Object> spectTable = SpectrumAdapter.getEmptyMetadataTable();
         	swathTable.put("array_name", pStr);
         	swathTable.put("lon_array_name", pathToLon);
         	swathTable.put("lat_array_name", pathToLat);
@@ -1820,7 +1820,7 @@ public class SuomiNPPDataSource extends HydraDataSource {
     		for (int idx = 0; idx < adapters.length; idx++) {
     			DataChoice choice = null;
     			try {
-    				Map<String, Object> metadata = adapters[idx].getMetadata();
+    				Map<String, Object> metadata = (Map<String, Object>) adapters[idx].getMetadata();
 					String description = null;
     				if (metadata.containsKey("_mapping")) {
 						String arrayName = metadata.get("array_name").toString();

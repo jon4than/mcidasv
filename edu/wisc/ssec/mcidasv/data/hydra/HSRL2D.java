@@ -28,6 +28,7 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import visad.RealType;
@@ -37,7 +38,7 @@ public class HSRL2D extends ProfileAlongTrack {
       public HSRL2D() {
       }
 
-      public HSRL2D(MultiDimensionReader reader, Map<String, Object> metadata) {
+      public HSRL2D(MultiDimensionReader reader, HashMap<String, Object> metadata) {
         super(reader, metadata);
       }
 
@@ -81,8 +82,9 @@ public class HSRL2D extends ProfileAlongTrack {
         return vals;
       }
 
-      public Map<String, double[]> getDefaultSubset() {
-        Map<String, double[]> subset = ProfileAlongTrack.getEmptySubset();
+      @Override
+      public HashMap<String, double[]> getDefaultSubset() {
+        HashMap<String, double[]> subset = ProfileAlongTrack.getEmptySubset();
 
         double[] coords = subset.get("TrackDim");
         coords[0] = 0.0;

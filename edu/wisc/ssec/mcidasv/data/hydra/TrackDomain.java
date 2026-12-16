@@ -80,7 +80,9 @@ public class TrackDomain extends MultiDimensionAdapter {
      TrackLen = trackLongitude.length;
    }
 
-   public Set makeDomain(Map<String, double[]> subset) throws VisADException, RemoteException {
+   @Override
+   public Set makeDomain(Object subsetObject) throws VisADException, RemoteException {
+     Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
      
      float[] lonValues = null;
      float[] latValues = null;
@@ -172,7 +174,9 @@ public class TrackDomain extends MultiDimensionAdapter {
         return new int[] {low_idx, hi_idx};
    }
 
-   public Map<String, double[]> getSubsetFromLonLatRect(Map<String, double[]> subset, double minLat, double maxLat, double minLon, double maxLon) {
+   @Override
+   public HashMap getSubsetFromLonLatRect(HashMap subsetMap, double minLat, double maxLat, double minLon, double maxLon) {
+      HashMap<String, double[]> subset = subsetMap;
       double[] coords = subset.get("TrackDim");
       int[] idxs = getTrackRangeInsideLonLatRect(minLat, maxLat, minLon, maxLon);
       coords[0] = (double) idxs[0];
@@ -181,7 +185,7 @@ public class TrackDomain extends MultiDimensionAdapter {
       return subset;
    }
 
-   public Map<String, double[]> getSubsetFromLonLatRect(Map<String, double[]> subset, double minLat, double maxLat, double minLon, double maxLon,
+   public HashMap<String, double[]> getSubsetFromLonLatRect(HashMap<String, double[]> subset, double minLat, double maxLat, double minLon, double maxLon,
                                           int xStride, int yStride, int zStride) {
       double[] coords = (double[])subset.get("TrackDim");
       int[] idxs = getTrackRangeInsideLonLatRect(minLat, maxLat, minLon, maxLon);
@@ -196,7 +200,8 @@ public class TrackDomain extends MultiDimensionAdapter {
       return subset;
    }
 
-   public Map<String, double[]> getDefaultSubset() {
+   @Override
+   public HashMap<String, double[]> getDefaultSubset() {
      return lonAdapter.getDefaultSubset();
    }
 }

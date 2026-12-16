@@ -107,15 +107,15 @@ public abstract class ProfileAlongTrack extends MultiDimensionAdapter {
       int medianFilterTrackWidth = 10;
       int medianFilterVertWidth = 10;
 
-      public static Map<String, double[]> getEmptySubset() {
-        Map<String, double[]> subset = new HashMap<>();
+      public static HashMap<String, double[]> getEmptySubset() {
+        HashMap<String, double[]> subset = new HashMap<>();
         subset.put(trackDim_name, new double[3]);
         subset.put(vertDim_name, new double[3]);
         return subset;
       }
 
-      public static Map<String, Object> getEmptyMetadataTable() {
-        Map<String, Object> metadata = new HashMap<>();
+      public static HashMap<String, Object> getEmptyMetadataTable() {
+        HashMap<String, Object> metadata = new HashMap<>();
         metadata.put(array_name, null);
         metadata.put(trackDim_name, null);
         metadata.put(vertDim_name, null);
@@ -139,11 +139,11 @@ public abstract class ProfileAlongTrack extends MultiDimensionAdapter {
       public ProfileAlongTrack() {
       }
 
-      public ProfileAlongTrack(MultiDimensionReader reader, Map<String, Object> metadata) {
+      public ProfileAlongTrack(MultiDimensionReader reader, HashMap<String, Object> metadata) {
         this(reader, metadata, true);
       }
 
-      public ProfileAlongTrack(MultiDimensionReader reader, Map<String, Object> metadata, boolean isVertDimAlt) {
+      public ProfileAlongTrack(MultiDimensionReader reader, HashMap<String, Object> metadata, boolean isVertDimAlt) {
         super(reader, metadata);
         this.isVertDimAlt = isVertDimAlt;
         this.init();
@@ -244,7 +244,9 @@ public abstract class ProfileAlongTrack extends MultiDimensionAdapter {
         return medianFilterVertWidth;
       }
                                                                                                                                                      
-      public Set makeDomain(Map<String, double[]> subset) throws Exception {
+      @Override
+      public Set makeDomain(Object subsetObject) throws Exception {
+        Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
         double[] first = new double[2];
         double[] last = new double[2];
         int[] length = new int[2];
@@ -345,8 +347,9 @@ public abstract class ProfileAlongTrack extends MultiDimensionAdapter {
         return domainRealTypes;
       }
 
-      public Map<String, double[]> getDefaultSubset() {
-        Map<String, double[]> subset = ProfileAlongTrack.getEmptySubset();
+      @Override
+      public HashMap<String, double[]> getDefaultSubset() {
+        HashMap<String, double[]> subset = ProfileAlongTrack.getEmptySubset();
 
         double[] coords = subset.get("TrackDim");
         coords[0] = 20000.0;
@@ -407,7 +410,9 @@ public abstract class ProfileAlongTrack extends MultiDimensionAdapter {
         return new int[] {low_idx, hi_idx};
       }
 
-      public Map<String, double[]> getSubsetFromLonLatRect(Map<String, double[]> subset, double minLat, double maxLat, double minLon, double maxLon) {
+      @Override
+      public HashMap getSubsetFromLonLatRect(HashMap subsetMap, double minLat, double maxLat, double minLon, double maxLon) {
+        HashMap<String, double[]> subset = subsetMap;
         double[] coords = subset.get("TrackDim");
         int[] idxs = getTrackRangeInsideLonLatRect(minLat, maxLat, minLon, maxLon);
         coords[0] = (double) idxs[0];
@@ -416,7 +421,7 @@ public abstract class ProfileAlongTrack extends MultiDimensionAdapter {
         return subset;
       }
 
-      public Map<String, double[]> getSubsetFromLonLatRect(Map<String, double[]> subset, double minLat, double maxLat, double minLon, double maxLon,
+      public HashMap<String, double[]> getSubsetFromLonLatRect(HashMap<String, double[]> subset, double minLat, double maxLat, double minLon, double maxLon,
                                              int xStride, int yStride, int zStride) {
 
         double[] coords = subset.get("TrackDim");
@@ -435,11 +440,13 @@ public abstract class ProfileAlongTrack extends MultiDimensionAdapter {
         return subset;
       }
 
-      public Map<String, double[]> getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon) {
+      @Override
+      public HashMap getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon) {
         return getSubsetFromLonLatRect(getDefaultSubset(), minLat, maxLat, minLon, maxLon);
       }
 
-      public Map<String, double[]> getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon,
+      @Override
+      public HashMap getSubsetFromLonLatRect(double minLat, double maxLat, double minLon, double maxLon,
                                              int xStride, int yStride, int zStride) {
 
         return getSubsetFromLonLatRect(getDefaultSubset(), minLat, maxLat, minLon, maxLon, xStride, yStride, zStride);

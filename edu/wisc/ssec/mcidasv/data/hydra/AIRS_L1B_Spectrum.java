@@ -31,6 +31,7 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.StringTokenizer;
 
@@ -42,7 +43,7 @@ public class AIRS_L1B_Spectrum extends SpectrumAdapter {
     private static final float AIRS_VALID_MIN = 0.0f;
     private static final float AIRS_MISSING_VALUE = -9999.0f;
 
-    public AIRS_L1B_Spectrum(MultiDimensionReader reader, Map<String, Object> metadata) {
+    public AIRS_L1B_Spectrum(MultiDimensionReader reader, HashMap<String, Object> metadata) {
         super(reader, metadata);
     }
 
@@ -77,7 +78,9 @@ public class AIRS_L1B_Spectrum extends SpectrumAdapter {
         return srf_centroid_freq;
     }
 
-    public float[] processRange(float[] range, Map<String, double[]> subset) {
+    @Override
+
+    public float[] processRange(float[] range, Object subset) {
         for (int k = 0; k < numChannels; k++) {
             if (radiance_quality[k] != 0)
                 range[k] = Float.NaN;
@@ -94,7 +97,9 @@ public class AIRS_L1B_Spectrum extends SpectrumAdapter {
         return new_range;
     }
 
-    public double[] processRange(double[] range, Map<String, double[]> subset) {
+    @Override
+
+    public double[] processRange(double[] range, Object subset) {
         for (int k = 0; k < numChannels; k++) {
             if (radiance_quality[k] != 0)
                 range[k] = Double.NaN;

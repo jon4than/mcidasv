@@ -31,6 +31,7 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.StringTokenizer;
 
@@ -46,7 +47,7 @@ public class CloudSat2D extends ProfileAlongTrack {
       public CloudSat2D() {
       }
 
-      public CloudSat2D(MultiDimensionReader reader, Map<String, Object> metadata) {
+      public CloudSat2D(MultiDimensionReader reader, HashMap<String, Object> metadata) {
         super(reader, metadata);
       }
 
@@ -108,8 +109,9 @@ public class CloudSat2D extends ProfileAlongTrack {
         return vals;
       }
 
-      public Map<String, double[]> getDefaultSubset() {
-        Map<String, double[]> subset = ProfileAlongTrack.getEmptySubset();
+      @Override
+      public HashMap<String, double[]> getDefaultSubset() {
+        HashMap<String, double[]> subset = ProfileAlongTrack.getEmptySubset();
 
         double[] coords = subset.get("TrackDim");
         coords[0] = 1000.0;

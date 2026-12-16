@@ -199,8 +199,9 @@ public class MultiSpectralAggr extends MultiSpectralData {
     return (aggrDomain.indexToValue(new int[] {index}))[0][0];
   }
 
-  public Map<String, double[]> getDefaultSubset() {
-    Map<String, double[]> subset = adapters[0].getDefaultSubset();
+  @Override
+  public HashMap<String, double[]> getDefaultSubset() {
+    HashMap<String, double[]> subset = adapters[0].getDefaultSubset();
     double chanIdx = 0;
     try {
       chanIdx = getChannelIndexFromWavenumber(init_wavenumber);

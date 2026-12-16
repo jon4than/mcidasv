@@ -160,7 +160,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
         String name = (new File(filename)).getName();
 
         if (name.startsWith("MOD04") || name.startsWith("MYD04")) {
-          Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+          HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
           table.put("array_name", "mod04/Data_Fields/Optical_Depth_Land_And_Ocean");
           table.put("lon_array_name", "mod04/Geolocation_Fields/Longitude");
           table.put("lat_array_name", "mod04/Geolocation_Fields/Latitude");
@@ -190,7 +190,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
 
           
           for (int k=0; k<arrayNames.length; k++) {
-            Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+            HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
             table.put("array_name", path.concat(arrayNames[k]));
             table.put("lon_array_name", "mod06/Geolocation_Fields/Longitude");
             table.put("lat_array_name", "mod06/Geolocation_Fields/Latitude");
@@ -217,7 +217,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
           }
 
           for (int k=0; k<arrayNames_5km.length; k++) {
-            Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+            HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
             table.put("array_name", path.concat(arrayNames_5km[k]));
             table.put("lon_array_name", "mod06/Geolocation_Fields/Longitude");
             table.put("lat_array_name", "mod06/Geolocation_Fields/Latitude");
@@ -248,7 +248,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
 
 
           for (int k=0; k<arrayNames.length; k++) {
-            Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+            HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
             table.put("array_name", arrayNames[k]);
             table.put("lon_array_name", "Longitude");
             table.put("lat_array_name", "Latitude");
@@ -278,7 +278,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
           }
 
           for (int k=0; k<arrayNames_5km.length; k++) {
-            Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+            HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
             table.put("array_name", arrayNames_5km[k]);
             table.put("lon_array_name", "Longitude");
             table.put("lat_array_name", "Latitude");
@@ -302,7 +302,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
           }
        }
        else if (name.contains("HSRL2_B200") && name.endsWith(".h5")) {
-         Map<String, Object> table;
+         HashMap<String, Object> table;
          
          String dataPath = "DataProducts/";
          String[] arrayNames = new String[] {"532_total_attn_bsc", "1064_total_attn_bsc", "355_total_attn_bsc"};
@@ -408,7 +408,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          defaultSubsets = new HashMap[4];
          propsArray = new Hashtable[4]; 
          
-         Map<String, Object> table = ProfileAlongTrack.getEmptyMetadataTable();
+         HashMap<String, Object> table = ProfileAlongTrack.getEmptyMetadataTable();
          table.put(ProfileAlongTrack.array_name, "Total_Attenuated_Backscatter_532");
          table.put(ProfileAlongTrack.ancillary_file_name, "/edu/wisc/ssec/mcidasv/data/hydra/resources/calipso/altitude");
          table.put(ProfileAlongTrack.trackDim_name, "dim0");
@@ -552,7 +552,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          defaultSubsets = new HashMap[3];
          propsArray = new Hashtable[3];
 
-         Map<String, Object> table = ProfileAlongTrack.getEmptyMetadataTable();
+         HashMap<String, Object> table = ProfileAlongTrack.getEmptyMetadataTable();
          table.put(ProfileAlongTrack.array_name, "2B-GEOPROF/Data_Fields/Radar_Reflectivity");
          table.put(ProfileAlongTrack.range_name, "2B-GEOPROF_RadarReflectivity");
          table.put(ProfileAlongTrack.scale_name, "factor");
@@ -627,7 +627,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          hasTrackPreview = true;
        }
        else if ( name.startsWith("MHSx_xxx_1B") && name.endsWith("h5")) {
-          Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+          HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
           table.put("array_name", "U-MARF/EPS/MHSx_xxx_1B/DATA/Channel1");
           table.put("lon_array_name", "U-MARF/EPS/IASI_xxx_1C/DATA/IMAGE_LON_ARRAY");
           table.put("lat_array_name", "U-MARF/EPS/IASI_xxx_1C/DATA/IMAGE_LAT_ARRAY");
@@ -661,7 +661,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          propsArray = new Hashtable[arrayNames.length]; 
 
          for (int k=0; k<arrayNames.length; k++) {
-           Map<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
+           HashMap<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
            swthTable.put("array_name", arrayNames[k]);
            swthTable.put("lon_array_name", "pixel_longitude");
            swthTable.put("lat_array_name", "pixel_latitude");
@@ -695,7 +695,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          propsArray = new Hashtable[arrayNames.length];
          
          for (int k=0; k<arrayNames.length; k++) {
-           Map<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
+           HashMap<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
            swthTable.put("array_name", arrayNames[k]);
            swthTable.put("lon_array_name", "Longitude");
            swthTable.put("lat_array_name", "Latitude");
@@ -726,7 +726,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          propsArray = new Hashtable[arrayNames.length];
 
          for (int k=0; k<arrayNames.length; k++) {
-           Map<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
+           HashMap<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
            swthTable.put("array_name", arrayNames[k]);
            swthTable.put("lon_array_name", "Longitude");
            swthTable.put("lat_array_name", "Latitude");
@@ -757,7 +757,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          propsArray = new Hashtable[arrayNames.length];
 
          for (int k=0; k<arrayNames.length; k++) {
-           Map<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
+           HashMap<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
            swthTable.put("array_name", arrayNames[k]);
            swthTable.put("lon_array_name", "Longitude");
            swthTable.put("lat_array_name", "Latitude");
@@ -792,7 +792,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          propsArray = new Hashtable[arrayNames.length];
 
          for (int k=0; k<arrayNames.length; k++) {
-           Map<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
+           HashMap<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
            swthTable.put("array_name", arrayNames[k]);
            swthTable.put("lon_array_name", "lon");
            swthTable.put("lat_array_name", "lat");
@@ -822,7 +822,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
          propsArray = new Hashtable[arrayNames.length]; 
 
          for (int k=0; k<arrayNames.length; k++) {
-           Map<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
+           HashMap<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
            swthTable.put("array_name", arrayNames[k]);
            swthTable.put("lon_array_name", "pixel_longitude");
            swthTable.put("lat_array_name", "pixel_latitude");
@@ -1183,7 +1183,7 @@ public class MultiDimensionDataSource extends HydraDataSource {
     }
 
     private ArrayAdapter createTrackVertArrayAdapter(String variableName) {
-        Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+        HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
 
         String trackDimName = getTrackDimensionName(variableName);
         String vertDimName = getVerticalDimensionName(variableName);

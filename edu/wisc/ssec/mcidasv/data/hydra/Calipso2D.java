@@ -32,6 +32,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.StringTokenizer;
 
@@ -51,11 +52,11 @@ public class Calipso2D extends ProfileAlongTrack {
       public Calipso2D() {
       }
 
-      public Calipso2D(MultiDimensionReader reader, Map<String, Object> metadata, boolean isVertTypeAlt) {
+      public Calipso2D(MultiDimensionReader reader, HashMap<String, Object> metadata, boolean isVertTypeAlt) {
         super(reader, metadata, isVertTypeAlt);
       }
 
-      public Calipso2D(MultiDimensionReader reader, Map<String, Object> metadata) {
+      public Calipso2D(MultiDimensionReader reader, HashMap<String, Object> metadata) {
         super(reader, metadata);
         Map<String, Object> table = ProfileAlongTrack.getEmptyMetadataTable();
         table.put(ProfileAlongTrack.array_name, "Surface_Elevation");
@@ -132,7 +133,9 @@ public class Calipso2D extends ProfileAlongTrack {
         return timeType;
       }
 
-      public FlatField getData(Map<String, double[]> subset) throws Exception {
+      @Override
+      public FlatField getData(Object subsetObject) throws Exception {
+        Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
         FlatField field = super.getData(subset);
         return field;
       }

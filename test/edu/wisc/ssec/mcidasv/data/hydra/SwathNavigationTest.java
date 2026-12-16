@@ -35,7 +35,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import visad.CoordinateSystem;
@@ -299,9 +298,6 @@ class SwathNavigationTest {
      * {@code "geo_scale_name"}, so the offset attribute is looked up under
      * the scale attribute's name. HYDRA2's {@code SwathAdapter} fixes it.
      */
-    @Disabled("Known bug: McV's SwathAdapter.geo_offset_name is \"geo_scale_name\", so short"
-        + " geolocation uses the scale factor as its offset; fixed by HYDRA2's SwathAdapter"
-        + " (batch 4) [3158]")
     @Test
     void shortGeolocationUsesItsOwnOffset() throws Exception {
         float[][] geo = linearGeolocation(6, 8, 1, 0, 1, 0);

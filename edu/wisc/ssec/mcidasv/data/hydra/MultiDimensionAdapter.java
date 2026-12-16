@@ -28,6 +28,7 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
+import ucar.ma2.DataType;
 import visad.FlatField;
 import visad.VisADException;
 import visad.RealType;
@@ -57,7 +58,9 @@ public abstract class MultiDimensionAdapter {
     String[] array_dim_names = null;
     int[] array_dim_lengths = null;
     int array_rank;
-    Class arrayType;
+    // McIDAS-V [3158]: McV's readers give the array type as a netcdf-java DataType
+    //Class arrayType;
+    DataType arrayType;
 
     HashMap<String, String> dimNameMap = new HashMap<String, String>();
 
@@ -210,9 +213,12 @@ public abstract class MultiDimensionAdapter {
         } else if (range instanceof double[]) {
             double[] new_range = processRange((double[]) range, subset);
             f_field = makeFlatField(domainSet, new double[][]{new_range});
-        } else if (range instanceof int[]) {
-            float[] float_range = processRange((int[]) range, subset);
-            f_field = makeFlatField(domainSet, new float[][]{float_range});
+        // McIDAS-V [3158] start: McV's RangeProcessor has no int[] processRange
+        // yet; restore this with HYDRA2's RangeProcessor.
+        //} else if (range instanceof int[]) {
+        //    float[] float_range = processRange((int[]) range, subset);
+        //    f_field = makeFlatField(domainSet, new float[][]{float_range});
+        // McIDAS-V [3158] end
         } else if (range instanceof short[]) {
             float[] float_range = processRange((short[]) range, subset);
             f_field = makeFlatField(domainSet, new float[][]{float_range});
@@ -232,15 +238,18 @@ public abstract class MultiDimensionAdapter {
         this.rangeProcessor = rangeProcessor;
     }
 
-    public float[] processRange(int[] range, Object subset) {
-        if (rangeProcessor == null) {
-            float[] f_range = new float[range.length];
-            for (int i = 0; i < range.length; i++) f_range[i] = (float) range[i];
-            return f_range;
-        } else {
-            return rangeProcessor.processRange(range, (HashMap) subset);
-        }
-    }
+    // McIDAS-V [3158] start: no int[] processRange until HYDRA2's RangeProcessor
+    // is merged (see makeFlatField).
+    //public float[] processRange(int[] range, Object subset) {
+    //    if (rangeProcessor == null) {
+    //        float[] f_range = new float[range.length];
+    //        for (int i = 0; i < range.length; i++) f_range[i] = (float) range[i];
+    //        return f_range;
+    //    } else {
+    //        return rangeProcessor.processRange(range, (HashMap) subset);
+    //    }
+    //}
+    // McIDAS-V [3158] end
 
     public float[] processRange(short[] range, Object subset) {
         if (rangeProcessor == null) {
@@ -285,7 +294,10 @@ public abstract class MultiDimensionAdapter {
         int[] count = select.getCount();
         int[] stride = select.getStride();
 
-        return reader.getArray(arrayName, start, count, stride, subset);
+        // McIDAS-V [3158]: McV's MultiDimensionReader.getArray has no subset
+        // argument until NetCDFFile and GranuleAggregation are merged.
+        //return reader.getArray(arrayName, start, count, stride, subset);
+        return reader.getArray(arrayName, start, count, stride);
     }
 
     public MultiDimensionReader getReader() {
@@ -304,21 +316,29 @@ public abstract class MultiDimensionAdapter {
         return rangeType;
     }
 
+    // McIDAS-V [3158] start: McV's data sources call these on adapters that
+    // don't implement them (SwathAdapter) whenever a region box is chosen, and
+    // fall back to the chooser's subset when they get null, so keep McV's
+    // defaults instead of HYDRA2's UnsupportedOperationException.
     public HashMap getSubsetFromLonLatRect(HashMap subset, double minLat, double maxLat,
                                            double minLon, double maxLon) {
-        throw new UnsupportedOperationException("Must be implemented by extending class");
+        //throw new UnsupportedOperationException("Must be implemented by extending class");
+        return subset;
     }
 
     public HashMap getSubsetFromLonLatRect(double minLat, double maxLat,
                                            double minLon, double maxLon) {
-        throw new UnsupportedOperationException("Must be implemented by extending class");
+        //throw new UnsupportedOperationException("Must be implemented by extending class");
+        return null;
     }
 
     public HashMap getSubsetFromLonLatRect(double minLat, double maxLat,
                                            double minLon, double maxLon,
                                            int xStride, int yStride, int zStride) {
-        throw new UnsupportedOperationException("Must be implemented by extending class");
+        //throw new UnsupportedOperationException("Must be implemented by extending class");
+        return null;
     }
+    // McIDAS-V [3158] end
 
     @Override
     public String toString() {

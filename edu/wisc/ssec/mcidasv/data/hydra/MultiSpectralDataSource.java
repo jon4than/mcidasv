@@ -207,7 +207,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
         	// index 0: Rad, index 1: BT
         	int choiceCount = 2;
         	for (int i = 0; i < choiceCount; i++) {
-                Map<String, Object> table = SpectrumAdapter.getEmptyMetadataTable();
+                HashMap<String, Object> table = SpectrumAdapter.getEmptyMetadataTable();
         		if (i == 0) {
         			table.put(SpectrumAdapter.array_name, "L1B_AIRS_Science/Data_Fields/radiances");
         			table.put(SpectrumAdapter.range_name, "Radiance");
@@ -260,7 +260,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
         	}
         }
        else if ( name.startsWith("IASI_xxx_1C") && name.endsWith("h5")) {
-          Map<String, Object> table = SpectrumAdapter.getEmptyMetadataTable();
+          HashMap<String, Object> table = SpectrumAdapter.getEmptyMetadataTable();
           table.put(SpectrumAdapter.array_name, "U-MARF/EPS/IASI_xxx_1C/DATA/SPECT_DATA");
           table.put(SpectrumAdapter.channelIndex_name, "dim2");
           table.put(SpectrumAdapter.x_dim_name, "dim1");
@@ -289,7 +289,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
           multiSpectData_s.add(multiSpectData);
        }
        else if ( name.startsWith("IASI")) {
-          Map<String, Object> table = SpectrumAdapter.getEmptyMetadataTable();
+          HashMap<String, Object> table = SpectrumAdapter.getEmptyMetadataTable();
           table.put(SpectrumAdapter.array_name, "observations");
           table.put(SpectrumAdapter.channelIndex_name, "obsChannelIndex");
           table.put(SpectrumAdapter.x_dim_name, "obsElement");
@@ -320,7 +320,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
        else if (name.startsWith("MOD021KM") || name.startsWith("MYD021KM") || 
                (name.startsWith("a1") && (name.indexOf("1000m") > 0)) || 
                (name.startsWith("t1") && (name.indexOf("1000m") > 0)) ) {
-         Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+         HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
          table.put("array_name", "MODIS_SWATH_Type_L1B/Data_Fields/EV_1KM_Emissive");
          table.put("lon_array_name", "MODIS_SWATH_Type_L1B/Geolocation_Fields/Longitude");
          table.put("lat_array_name", "MODIS_SWATH_Type_L1B/Geolocation_Fields/Latitude");
@@ -516,7 +516,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
        else if (name.startsWith("MOD02QKM") || name.startsWith("MYD02QKM") ||
                (name.startsWith("a1") && (name.indexOf("250m") > 0)) ||
                (name.startsWith("t1") && (name.indexOf("250m") > 0)) ) {
-         Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+         HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
          table.put("array_name", "MODIS_SWATH_Type_L1B/Data_Fields/EV_250_RefSB");
          table.put("lon_array_name", "MODIS_SWATH_Type_L1B/Geolocation_Fields/Longitude");
          table.put("lat_array_name", "MODIS_SWATH_Type_L1B/Geolocation_Fields/Latitude");
@@ -580,7 +580,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
        else if (name.startsWith("MOD02HKM") || name.startsWith("MYD02HKM") ||
                (name.startsWith("a1") && (name.indexOf("500m") > 0)) ||
                (name.startsWith("t1") && (name.indexOf("500m") > 0)) ) {
-         Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+         HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
          table.put("array_name", "MODIS_SWATH_Type_L1B/Data_Fields/EV_250_Aggr500_RefSB");
          table.put("lon_array_name", "MODIS_SWATH_Type_L1B/Geolocation_Fields/Longitude");
          table.put("lat_array_name", "MODIS_SWATH_Type_L1B/Geolocation_Fields/Latitude");
@@ -685,7 +685,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
          multiSpectData_s.add(null);
        }
        else if (name.startsWith("NSS.HRPT") && name.endsWith("level2.hdf")) {
-         Map<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
+         HashMap<String, Object> swthTable = SwathAdapter.getEmptyMetadataTable();
          swthTable.put("array_name", "temp_3_75um_nom");
          swthTable.put("lon_array_name", "longitude");
          swthTable.put("lat_array_name", "latitude");
@@ -708,7 +708,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
          Map<String, double[]> subset = swathAdapter0.getDefaultSubset();
          defaultSubset = subset;
 
-         Map<String, Object> specTable = SpectrumAdapter.getEmptyMetadataTable();
+         HashMap<String, Object> specTable = SpectrumAdapter.getEmptyMetadataTable();
          specTable.put(SpectrumAdapter.array_name, "temp_3_75um_nom");
          specTable.put(SpectrumAdapter.x_dim_name, "pixel_elements_along_scan_direction");
          specTable.put(SpectrumAdapter.y_dim_name, "scan_lines_along_track_direction");
@@ -719,7 +719,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
 
          MultiSpectralData multiSpectData0 = new MultiSpectralData(swathAdapter0, spectrumAdapter0, "BrightnessTemp", "BrightnessTemp", null, null);
 
-         Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+         HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
          table.put("array_name", "temp_11_0um_nom");
          table.put("lon_array_name", "longitude");
          table.put("lat_array_name", "latitude");
@@ -845,7 +845,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
          hasChannelSelect = true;
        }
        else {
-          Map<String, Object> table = SwathAdapter.getEmptyMetadataTable();
+          HashMap<String, Object> table = SwathAdapter.getEmptyMetadataTable();
           table.put("array_name", "MODIS_SWATH_Type_L1B/Data_Fields/EV_1KM_Emissive");
           table.put("lon_array_name", "pixel_longitude");
           table.put("lat_array_name", "pixel_latitude");
