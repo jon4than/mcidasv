@@ -294,10 +294,7 @@ public abstract class MultiDimensionAdapter {
         int[] count = select.getCount();
         int[] stride = select.getStride();
 
-        // McIDAS-V [3158]: McV's MultiDimensionReader.getArray has no subset
-        // argument until NetCDFFile and GranuleAggregation are merged.
-        //return reader.getArray(arrayName, start, count, stride, subset);
-        return reader.getArray(arrayName, start, count, stride);
+        return reader.getArray(arrayName, start, count, stride, subset);
     }
 
     public MultiDimensionReader getReader() {

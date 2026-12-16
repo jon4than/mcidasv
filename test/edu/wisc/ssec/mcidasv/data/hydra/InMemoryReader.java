@@ -124,35 +124,36 @@ class InMemoryReader implements MultiDimensionReader {
 
     @Override
     public float[] getFloatArray(String name, int[] start, int[] count, int[] stride) throws Exception {
-        return (float[]) getArray(name, start, count, stride);
+        return (float[]) getArray(name, start, count, stride, null);
     }
 
     @Override
     public double[] getDoubleArray(String name, int[] start, int[] count, int[] stride) throws Exception {
-        return (double[]) getArray(name, start, count, stride);
+        return (double[]) getArray(name, start, count, stride, null);
     }
 
     @Override
     public int[] getIntArray(String name, int[] start, int[] count, int[] stride) throws Exception {
-        return (int[]) getArray(name, start, count, stride);
+        return (int[]) getArray(name, start, count, stride, null);
     }
 
     @Override
     public short[] getShortArray(String name, int[] start, int[] count, int[] stride) throws Exception {
-        return (short[]) getArray(name, start, count, stride);
+        return (short[]) getArray(name, start, count, stride, null);
     }
 
     @Override
     public byte[] getByteArray(String name, int[] start, int[] count, int[] stride) throws Exception {
-        return (byte[]) getArray(name, start, count, stride);
+        return (byte[]) getArray(name, start, count, stride, null);
     }
 
     /**
      * Copies the requested hyperslab, checking that it lies inside the array,
-     * as netCDF-Java's {@code Variable.read(Section)} does.
+     * as netCDF-Java's {@code Variable.read(Section)} does. The subset is
+     * ignored, as {@code NetCDFFile} ignores it.
      */
     @Override
-    public Object getArray(String name, int[] start, int[] count, int[] stride) throws Exception {
+    public Object getArray(String name, int[] start, int[] count, int[] stride, Object subset) throws Exception {
         reads.add(new Read(name, start, count, stride));
 
         StoredArray stored = arrays.get(name);
@@ -243,6 +244,16 @@ class InMemoryReader implements MultiDimensionReader {
     @Override
     public HDFArray getArrayAttribute(String arrayName, String attrName) throws Exception {
         return arrays.get(arrayName).attributes.get(attrName);
+    }
+
+    @Override
+    public Number getAttributeValue(String path, String attrName) throws Exception {
+        return null;
+    }
+
+    @Override
+    public boolean hasArray(String arrayName) {
+        return arrays.containsKey(arrayName);
     }
 
     @Override

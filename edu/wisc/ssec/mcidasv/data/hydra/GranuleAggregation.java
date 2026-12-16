@@ -204,9 +204,22 @@ public class GranuleAggregation implements MultiDimensionReader {
      return (byte[]) readArray(array_name, start, count, stride);
    }
 
-   public Object getArray(String array_name, int[] start, int[] count, int[] stride) throws Exception {
+   // McIDAS-V [3158]: the reader interface now has HYDRA2's subset argument,
+   // which this class ignores until HYDRA2's GranuleAggregation is merged.
+   public Object getArray(String array_name, int[] start, int[] count, int[] stride, Object subset) throws Exception {
        return readArray(array_name, start, count, stride);
    }
+
+   // McIDAS-V [3158] start: methods HYDRA2's reader interface adds, as in
+   // HYDRA2's GranuleAggregation, until that class is merged
+   public Number getAttributeValue(String path, String attrName) throws Exception {
+       return null;
+   }
+
+   public boolean hasArray(String name) {
+       return varMapList.get(0).get(name) != null;
+   }
+   // McIDAS-V [3158] end
 
    public HDFArray getGlobalAttribute(String attr_name) throws Exception {
      throw new Exception("GranuleAggregation.getGlobalAttributes: Unimplemented");

@@ -28,9 +28,21 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import ucar.nc2.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import ucar.nc2.Attribute;
+import ucar.nc2.Dimension;
+import ucar.nc2.Group;
+import ucar.nc2.NetcdfFile;
+import ucar.nc2.Structure;
+import ucar.nc2.Variable;
 import ucar.nc2.ncml.NcMLReader;
-import ucar.ma2.*;
+import ucar.ma2.Array;
+import ucar.ma2.DataType;
+import ucar.ma2.Index2D;
+import ucar.ma2.Range;
+import ucar.ma2.StructureData;
+import ucar.ma2.StructureMembers;
 
 import java.lang.Number;
 
@@ -41,6 +53,7 @@ import java.util.Iterator;
 import java.net.URL;
 import java.io.InputStream;
 import java.io.ByteArrayInputStream;
+import java.util.Map;
 
 import org.jdom2.input.SAXBuilder;
 import org.jdom2.output.XMLOutputter;
@@ -51,24 +64,36 @@ import org.jdom2.Element;
 
 public class NetCDFFile implements MultiDimensionReader {
 
-    HashMap<String, Variable> varMap = new HashMap<>();
-    HashMap<String, String[]> varDimNames = new HashMap<>();
-    HashMap<String, int[]> varDimLengths = new HashMap<>();
-    HashMap<String, Class> varDataType = new HashMap<>();
-    HashMap<String, String> varUnits = new HashMap<>();
+    // McIDAS-V [3158] start: McV's logger, private final Map fields, and
+    // netCDF-Java DataType for the array types (HYDRA2: package-private
+    // HashMaps, primitive Class)
+    private static final Logger logger = LoggerFactory.getLogger(NetCDFFile.class);
+    private final Map<String, Variable> varMap = new HashMap<>();
+    private final Map<String, String[]> varDimNames = new HashMap<>();
+    private final Map<String, int[]> varDimLengths = new HashMap<>();
+    //HashMap<String, Class> varDataType = new HashMap<>();
+    private final Map<String, DataType> varDataType = new HashMap<>();
+    private final Map<String, String> varUnits = new HashMap<>();
+    // McIDAS-V [3158] end
 
     NetcdfFile ncfile = null;
 
     public static NetCDFFile makeUnion(String filename, String other) throws Exception {
-        Object obj = new Object();
-        URL url = obj.getClass().getResource("/edu/wisc/ssec/mcidasv/data/hydra/resources/union.ncml");
+        // McIDAS-V [3158]: look the template up through this class. Through
+        // java.lang.Object (HYDRA2's and McV's old code) only java.base is
+        // searched on Java 9 and later, so url was null and this threw.
+        //Object obj = new Object();
+        //URL url = obj.getClass().getResource("/edu/wisc/ssec/mcidasv/data/hydra/resources/union.ncml");
+        URL url = NetCDFFile.class.getResource("/edu/wisc/ssec/mcidasv/data/hydra/resources/union.ncml");
         SAXBuilder builder = new SAXBuilder(false);
         Document doc = null;
 
         try {
             doc = builder.build(url);
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: McV's logging
+            //e.printStackTrace();
+            logger.error("Problem creating SAXBuilder", e);
         }
         Element root = doc.getRootElement();
 
@@ -84,6 +109,7 @@ public class NetCDFFile implements MultiDimensionReader {
 
         XMLOutputter xmlOut = new XMLOutputter();
         String newStr = xmlOut.outputString(doc);
+        logger.trace("union string:\n{}", newStr); // McIDAS-V [3158]
         ByteArrayInputStream is = new ByteArrayInputStream(newStr.getBytes());
         return new NetCDFFile(is);
     }
@@ -135,7 +161,9 @@ public class NetCDFFile implements MultiDimensionReader {
             }
             varDimNames.put(varName, dimNames);
             varDimLengths.put(varName, dimLengths);
-            varDataType.put(varName, var.getDataType().getPrimitiveClassType());
+            // McIDAS-V [3158]: DataType, see the fields
+            //varDataType.put(varName, var.getDataType().getPrimitiveClassType());
+            varDataType.put(varName, var.getDataType());
 
             Attribute attr = var.findAttribute("units");
             if (attr != null) {
@@ -168,7 +196,10 @@ public class NetCDFFile implements MultiDimensionReader {
 
         StructureMembers sMembers = sData.getStructureMembers();
         Object obj = sData.getScalarObject(sMembers.getMember(0));
-        varDataType.put(varName, obj.getClass());
+        // McIDAS-V [3158]: DataType, see the fields. For a structure this is
+        // DataType.STRUCTURE, as getArrayDataType returns.
+        //varDataType.put(varName, obj.getClass());
+        varDataType.put(varName, var.getDataType());
     }
 
     public DataType getArrayDataType(String array_name, int idx) throws Exception {
@@ -187,7 +218,9 @@ public class NetCDFFile implements MultiDimensionReader {
         return obj.getClass();
     }
 
-    public Class getArrayType(String array_name) {
+    // McIDAS-V [3158]: DataType, see the fields
+    //public Class getArrayType(String array_name) {
+    public DataType getArrayType(String array_name) {
         return varDataType.get(array_name);
     }
 
@@ -498,6 +531,13 @@ public class NetCDFFile implements MultiDimensionReader {
                 return null;
             }
         }
+        // McIDAS-V [3158] start: a missing variable gives null, as a missing
+        // attribute does (HYDRA2 goes on with dataType null and throws
+        // NullPointerException)
+        else {
+            return null;
+        }
+        // McIDAS-V [3158] end
 
         HDFArray harray = null;
 
@@ -527,7 +567,9 @@ public class NetCDFFile implements MultiDimensionReader {
         ncfile.close();
     }
 
-    public HashMap getVarMap() {
+    // McIDAS-V [3158]: McV's typed return (HYDRA2: raw HashMap)
+    //public HashMap getVarMap() {
+    public Map<String, Variable> getVarMap() {
         return varMap;
     }
 

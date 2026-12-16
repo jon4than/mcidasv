@@ -41,7 +41,6 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -219,7 +218,7 @@ class NetCDFFileTest {
 
         assertArrayEquals(new short[] {11, 12, 13}, reader.getShortArray("counts", start, count, stride));
         // getArray returns a Java array of the variable's own type.
-        Object untyped = reader.getArray("counts", start, count, stride);
+        Object untyped = reader.getArray("counts", start, count, stride, null);
         assertInstanceOf(short[].class, untyped);
         assertArrayEquals(new short[] {11, 12, 13}, (short[]) untyped);
     }
@@ -258,8 +257,6 @@ class NetCDFFileTest {
         assertNull(reader.getArrayAttribute("nosuch", "units"));
     }
 
-    @Disabled("Known bug: text attributes throw ClassCastException (Object[] cast to String[]); "
-        + "HYDRA2's NetCDFFile copies them element by element")
     @Test
     void textAttributeIsReturnedAsStrings() throws Exception {
         NetCDFFile reader = openPlain();
@@ -269,10 +266,43 @@ class NetCDFFileTest {
         assertArrayEquals(new String[] {"K"}, (String[]) units.getArray());
     }
 
+    @Test
+    void byteAttributeIsReturned() throws Exception {
+        NetCDFFile reader = openPlain();
+
+        HDFArray flags = reader.getArrayAttribute("grid", "flag_bytes");
+
+        assertArrayEquals(new byte[] {1, 2}, (byte[]) flags.getArray());
+    }
+
+    @Test
+    void globalAttributeIsReturned() throws Exception {
+        NetCDFFile reader = openPlain();
+
+        HDFArray title = reader.getGlobalAttribute("title");
+
+        assertArrayEquals(new String[] {"fixture"}, (String[]) title.getArray());
+        assertNull(reader.getGlobalAttribute("nosuch"));
+    }
+
+    @Test
+    void groupAttributeValueIsLookedUpByPath() throws Exception {
+        // netCDF-3 has no groups, so this file is NcML alone. HYDRA2 reads
+        // AIRS start times this way ("L1B_AIRS_Science/Swath_Attributes").
+        Path groups = dir.resolve("groups.ncml");
+        Files.writeString(groups, "<netcdf xmlns=\"http://www.unidata.ucar.edu/namespaces/netcdf/ncml-2.2\">"
+            + "<group name=\"science\"><group name=\"attributes\">"
+            + "<attribute name=\"start_year\" type=\"int\" value=\"2026\"/>"
+            + "</group></group></netcdf>");
+        file = new NetCDFFile(groups.toString());
+
+        Number year = file.getAttributeValue("science/attributes", "start_year");
+
+        assertEquals(2026, year.intValue());
+    }
+
     // ---- union of two files ----
 
-    @Disabled("Known bug: makeUnion looks up union.ncml through java.lang.Object, which on "
-        + "Java 9 and later only sees java.base, so it fails with NullPointerException")
     @Test
     void unionHasTheVariablesOfBothFiles() throws Exception {
         // A second file with a geolocation-like variable, as for the AVHRR
@@ -322,18 +352,17 @@ class NetCDFFileTest {
     }
 
     @Test
-    void structureMemberWithSeveralValuesGivesItsFirstValue() throws Exception {
+    void structureMemberWithSeveralValuesGivesAllItsValues() throws Exception {
         NetCDFFile reader = openWithRecords();
 
-        // Record 1 of vec holds 403, 404, 405.
+        // Record 1 of vec holds 403, 404, 405. McV's NetCDFFile returned only
+        // the first; HYDRA2's returns the member's whole array.
         float[] values = reader.getFloatArray("record",
             new int[] {1, MEMBER_VEC}, new int[] {1, 1}, new int[] {1, 1});
 
-        assertArrayEquals(new float[] {403}, values);
+        assertArrayEquals(new float[] {403, 404, 405}, values);
     }
 
-    @Disabled("Known bug: structure reads ignore the stride (records 0, 1, 2 and members a, b "
-        + "come back for a stride of 2); HYDRA2's NetCDFFile honors it")
     @Test
     void structureReadHonorsStride() throws Exception {
         NetCDFFile reader = openWithRecords();

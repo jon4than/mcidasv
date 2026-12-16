@@ -28,6 +28,8 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
+import ucar.ma2.DataType;
+
 public interface MultiDimensionReader {
 
     public float[] getFloatArray(String name, int[] start, int[] count, int[] stride) throws Exception;
@@ -42,7 +44,10 @@ public interface MultiDimensionReader {
 
     public Object getArray(String name, int[] start, int[] count, int[] stride, Object obj) throws Exception;
 
-    public Class getArrayType(String name);
+    // McIDAS-V [3158]: keep McV's netCDF-Java DataType (HYDRA2 returns the
+    // primitive Class); NetCDFFile, GranuleAggregation and their callers use it.
+    //public Class getArrayType(String name);
+    public DataType getArrayType(String name);
 
     public String[] getDimensionNames(String arrayName);
 
