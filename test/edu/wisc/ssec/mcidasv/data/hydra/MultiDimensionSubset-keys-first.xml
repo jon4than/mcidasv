@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<object class="edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset">
+    <property name="Keys">
+        <array class="string" length="2">
+            <string><![CDATA[XTrack]]></string>
+            <string><![CDATA[Track]]></string>
+        </array>
+    </property>
+    <property name="Coords">
+        <array class="[D" length="2">
+            <parray class="double" length="3">0.0,3199.0,2.0</parray>
+            <parray class="double" length="3">0.0,767.0,4.0</parray>
+        </array>
+    </property>
+</object>
+
