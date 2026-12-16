@@ -71,11 +71,23 @@ public class ReprojectSwath {
     int[][][] quads;
     int mode;
 
-    public static final int NEAREST = 0;
-    public static final int BILINEAR_VISAD = 2;
+    // McIDAS-V [3158] start: keep McV's mode numbers (Rink, 2016: "match
+    // reproject mode flags to what McV expects"). McV's Jython library passes
+    // 1 for nearest neighbor (JPSSFunctions.py), and CrIS_SDR_SwathAdapter
+    // passes 0 for bilinear. HYDRA2's callers use 0 and 2 and must be
+    // converted when they switch to this class (Phase 1 step 4).
+    //public static final int NEAREST = 0;
+    //public static final int BILINEAR_VISAD = 2;
+    public static final int NEAREST = 1;
+    public static final int BILINEAR_VISAD = 0;
+    // McIDAS-V [3158] end
 
     int numProc = Runtime.getRuntime().availableProcessors();
-    private static boolean doParallel = true;
+    // McIDAS-V [3158]: parallel off by default, as in McV since Rink's
+    // f7a1259b9 (2015); HYDRA2 turns it on and lets users choose with
+    // setDoParallel.
+    //private static boolean doParallel = true;
+    private static boolean doParallel = false;
 
     private static ReprojectSwath lastReproject = null;
 
