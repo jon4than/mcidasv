@@ -28,11 +28,36 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import visad.*;
+// McIDAS-V [3158] start: explicit imports instead of HYDRA2's wildcards
+import java.rmi.RemoteException;
+import java.util.Enumeration;
+import java.util.Vector;
 
+// SLF4J logging instead of printing stack traces [2782]
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.*;
-import java.rmi.*;
+import visad.CommonUnit;
+import visad.Data;
+import visad.DataDisplayLink;
+import visad.DataReference;
+import visad.Display;
+import visad.DisplayImpl;
+import visad.DisplayRealType;
+import visad.DisplayTupleType;
+import visad.Gridded1DSet;
+import visad.MathType;
+import visad.Real;
+import visad.RealTuple;
+import visad.RealTupleType;
+import visad.RealType;
+import visad.ScalarMap;
+import visad.ShadowRealType;
+import visad.ShadowType;
+import visad.Unit;
+import visad.VisADException;
+import visad.VisADRay;
+// McIDAS-V [3158] end
 
 /**
  * Grab and drag lines parallel to a coordinate axis.  For simple
@@ -43,6 +68,10 @@ import java.rmi.*;
  */
 
 public class GrabLineRendererJ3D extends visad.java3d.DirectManipulationRendererJ3D {
+
+    // McIDAS-V [3158]: logger for drag_direct's exceptions [2782]
+    private static final Logger logger =
+        LoggerFactory.getLogger(GrabLineRendererJ3D.class);
 
     private float[][] spatialValues = null;
 
@@ -201,6 +230,14 @@ spatialValues[1][i] + " " + spatialValues[2][i] + " d = " + d);
     public synchronized void drag_direct(VisADRay ray, boolean first,
                                          int mouseModifiers) {
         if (display == null) return;
+
+        // McIDAS-V [3158] start: hide the cursor info string while the line is
+        // dragged; controls show the value in their own readout [1292].
+        // release_direct() turns it back on, otherwise the middle mouse button
+        // probe stays blank [1057].
+        getDisplayRenderer().setCursorStringOn(false);
+        // McIDAS-V [3158] end
+
         // System.out.println("drag_direct " + first + " " + type);
         if (spatialValues == null || ref == null || shadow == null ||
                 link == null) return;
@@ -396,12 +433,9 @@ spatialValues[1][i] + " " + spatialValues[2][i] + " d = " + d);
 
             }
 
-        } catch (VisADException e) {
-            System.out.println("drag_direct " + e);
-            e.printStackTrace();
-        } catch (RemoteException e) {
-            System.out.println("drag_direct " + e);
-            e.printStackTrace();
+        // McIDAS-V [3158]: log instead of printing stack traces [2782]
+        } catch (VisADException | RemoteException e) {
+            logger.error("Problem in drag_direct", e);
         }
 
     }
@@ -422,4 +456,18 @@ spatialValues[1][i] + " " + spatialValues[2][i] + " d = " + d);
         domainSet = dset;
         samples = domainSet.getSamples();
     }
+
+    // McIDAS-V [3158] start: restore the cursor info string after a drag [1057]
+    /**
+     * Called when the mouse button is released at the end of a drag. Restores
+     * the cursor info string that {@link #drag_direct} hides, so the display's
+     * cursor readout keeps working after the line has been moved.
+     */
+    @Override public synchronized void release_direct() {
+        super.release_direct();
+        if (getDisplayRenderer() != null) {
+            getDisplayRenderer().setCursorStringOn(true);
+        }
+    }
+    // McIDAS-V [3158] end
 }
