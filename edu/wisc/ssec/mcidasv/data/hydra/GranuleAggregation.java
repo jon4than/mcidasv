@@ -32,10 +32,23 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.TreeSet;
+// McIDAS-V [3158] start: McV's imports
+//import java.util.TreeSet;
+import java.util.Map;
+import java.util.Set;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import edu.wisc.ssec.mcidasv.data.QualityFlag;
+// McIDAS-V [3158] end
 
 import ucar.ma2.Array;
 import ucar.ma2.DataType;
+// McIDAS-V [3158] start: McV's imports
+import ucar.ma2.Index;
+import ucar.ma2.IndexIterator;
+// McIDAS-V [3158] end
 import ucar.ma2.Range;
 
 import ucar.nc2.Attribute;
@@ -44,37 +57,112 @@ import ucar.nc2.NetcdfFile;
 import ucar.nc2.Structure;
 import ucar.nc2.Variable;
 
+// McIDAS-V [3158] start: McV's class comment
+/**
+ * Provides a view and operations on a set of contiguous data granules as if they
+ * were a single granule.
+ *
+ * This file needs to implement the same signatures NetCDFFile does,
+ * but for aggregations of consecutive granules.
+ *
+ * @author tommyj
+ *
+ */
+// McIDAS-V [3158] end
 public class GranuleAggregation implements MultiDimensionReader {
+
+    // McIDAS-V [3158]: McV's logging
+    private static final Logger logger = LoggerFactory.getLogger(GranuleAggregation.class);
 
     // this structure holds the NcML readers that get passed in
     ArrayList<NetcdfFile> nclist = new ArrayList<NetcdfFile>();
 
     // this holds the MultiDimensionReaders, here NetCDFFile
-    ArrayList<NetCDFFile> ncdfal = null;
+    // McIDAS-V [3158]: a List, as McV's data sources pass
+    List<NetCDFFile> ncdfal = null;
 
     // need an ArrayList for each variable hashmap structure
     ArrayList<HashMap<String, Variable>> varMapList = new ArrayList<HashMap<String, Variable>>();
     ArrayList<HashMap<String, String[]>> varDimNamesList = new ArrayList<HashMap<String, String[]>>();
     HashMap<String, String[]> varDimNames = new HashMap<String, String[]>();
     ArrayList<HashMap<String, int[]>> varDimLengthsList = new ArrayList<HashMap<String, int[]>>();
-    ArrayList<HashMap<String, Class>> varDataTypeList = new ArrayList<HashMap<String, Class>>();
+    // McIDAS-V [3158]: McV's readers give the array type as a netcdf-java DataType
+    ArrayList<HashMap<String, DataType>> varDataTypeList = new ArrayList<HashMap<String, DataType>>();
 
     HashMap<String, HashMap<Integer, Integer>> varGranInTrackLengths = new HashMap<String, HashMap<Integer, Integer>>();
     HashMap<String, Integer> varToAggrInTrackLength = new HashMap<String, Integer>();
     HashMap<Integer, Integer> varToAggrInTrackIndex;
     HashMap<String, int[]> varAggrDimLengths = new HashMap<String, int[]>();
 
+    // McIDAS-V [3158] start: McV's fill-scan cutting, quality flags and LUT variables
+
+    // this object is used to handle granules like VIIRS Imagery EDRs, where scan
+    // gaps of varying sizes and locations in the granule must be removed.  If
+    // present, an initial read with these "cut" ranges will be done before subsetting
+    Map<Integer, List<Range>> granCutRanges = new HashMap<>();
+    Map<Integer, Integer> granCutScans = new HashMap<>();
+
+    // except quality flags - only need one hashmap per aggregation
+    // it maps the broken out variable name back to the original packed variable name
+    Map<String, QualityFlag> qfMap = null;
+
+    // For those variables which are assembled from other variables based on LUTs
+    Map<String, float[]> lutMap = null;
+    // McIDAS-V [3158] end
+
     // variable can have bulk array processor set by the application
     HashMap<String, RangeProcessor> varToRangeProcessor = new HashMap<String, RangeProcessor>();
 
     private int granuleCount = -1;
     private String inTrackDimensionName = null;
-    private TreeSet<String> products;
-    private String origName = null;
+    // McIDAS-V [3158] start: McV's geolocation and cross-track dimension
+    // names, product list and VIIRS switch. HYDRA2's constructors leave the
+    // product list null, which reads every variable as HYDRA2 does, and
+    // isVIIRS false (McV's started true, but its constructors always set it).
+    //private TreeSet<String> products;
+    //private String origName = null;
+    private String inTrackGeoDimensionName = null;
+    private String crossTrackDimensionName = null;
+    private Set<String> products;
+    private String origName = "";
+    private boolean isVIIRS = false;
+
+    public GranuleAggregation(List<NetCDFFile> ncdfal, Set<String> products,
+                              String inTrackDimensionName, String inTrackGeoDimensionName,
+                              String crossTrackDimensionName, boolean isVIIRS) throws Exception {
+        if (ncdfal == null) throw new Exception("No data: empty Suomi NPP aggregation object");
+        this.inTrackDimensionName = inTrackDimensionName;
+        this.crossTrackDimensionName = crossTrackDimensionName;
+        this.inTrackGeoDimensionName = inTrackGeoDimensionName;
+        this.ncdfal = ncdfal;
+        this.products = products;
+        this.isVIIRS = isVIIRS;
+        init(ncdfal);
+    }
+
+    public GranuleAggregation(List<NetCDFFile> ncdfal, Set<String> products,
+                              String inTrackDimensionName, String inTrackGeoDimensionName,
+                              String crossTrackDimensionName) throws Exception {
+        this(ncdfal, products, inTrackDimensionName, inTrackGeoDimensionName, crossTrackDimensionName, false);
+    }
+
+    public GranuleAggregation(List<NetCDFFile> ncdfal, Set<String> products,
+                              String inTrackDimensionName, String crossTrackDimensionName) throws Exception {
+        this(ncdfal, products, inTrackDimensionName, inTrackDimensionName, crossTrackDimensionName, false);
+    }
+
+    public GranuleAggregation(List<NetCDFFile> ncdfal, Set<String> products,
+                              String inTrackDimensionName, String crossTrackDimensionName, boolean isEDR) throws Exception {
+        this(ncdfal, products, inTrackDimensionName, inTrackDimensionName, crossTrackDimensionName, isEDR);
+    }
+    // McIDAS-V [3158] end
 
     public GranuleAggregation(ArrayList<NetCDFFile> ncdfal, String inTrackDimensionName) throws Exception {
         if (ncdfal == null) throw new Exception("No data: empty Suomi NPP aggregation object");
         this.inTrackDimensionName = inTrackDimensionName;
+        // McIDAS-V [3158]: McV's getInTrackIndex looks for some geolocation
+        // variables' in-track dimension under this name
+        this.inTrackGeoDimensionName = inTrackDimensionName;
         this.ncdfal = ncdfal;
         init(ncdfal);
     }
@@ -86,17 +174,57 @@ public class GranuleAggregation implements MultiDimensionReader {
         init(ncdfal);
     }
 
-    public Class getArrayType(String array_name) {
+    // McIDAS-V [3158] start: DataType, see the fields; quality flag and LUT
+    // names give the type, dimension names and lengths of the variable they
+    // read
+    public DataType getArrayType(String array_name) {
+        array_name = mapNameIfQualityFlag(array_name);
+        array_name = mapNameIfLUTVar(array_name);
         return varDataTypeList.get(0).get(array_name);
     }
 
     public String[] getDimensionNames(String array_name) {
+        array_name = mapNameIfQualityFlag(array_name);
+        array_name = mapNameIfLUTVar(array_name);
         return varDimNames.get(array_name);
     }
 
     public int[] getDimensionLengths(String array_name) {
+        array_name = mapNameIfQualityFlag(array_name);
+        array_name = mapNameIfLUTVar(array_name);
         return varAggrDimLengths.get(array_name);
     }
+
+    private String mapNameIfQualityFlag(String array_name) {
+        // only applies if name is from a packed quality flag
+        // we pull data from the "mapped" variable name, a packed byte
+        if (qfMap != null) {
+            if (qfMap.containsKey(array_name)) {
+                origName = array_name;
+                QualityFlag qf = qfMap.get(array_name);
+                String mappedName = qf.getPackedName();
+                logger.debug("Key: " + array_name + " mapped to: " + mappedName);
+                return mappedName;
+            }
+        }
+        return array_name;
+    }
+
+    private String mapNameIfLUTVar(String array_name) {
+        // only applies if name is from a LUT pseudo variable
+        // we pull data from a "mapped" variable name, and apply a LUT to that variable
+
+        if (lutMap != null) {
+            if (lutMap.containsKey(array_name)) {
+                origName = array_name;
+                String mappedName = array_name.substring(0, array_name.length() - 3);
+                logger.debug("Key: " + array_name + " mapped to: " + mappedName);
+                return mappedName;
+            }
+        }
+        return array_name;
+    }
+    // McIDAS-V [3158] end
 
     public float[] getFloatArray(String array_name, int[] start, int[] count, int[] stride) throws Exception {
         return (float[]) readArray(array_name, start, count, stride, null);
@@ -164,7 +292,8 @@ public class GranuleAggregation implements MultiDimensionReader {
         }
     }
 
-    private void init(ArrayList<NetCDFFile> ncdfal) throws Exception {
+    // McIDAS-V [3158]: a List, see the fields
+    private void init(List<NetCDFFile> ncdfal) throws Exception {
 
         // make a NetCDFFile object from the NcML for each granule
         for (NetCDFFile n : ncdfal) {
@@ -174,13 +303,132 @@ public class GranuleAggregation implements MultiDimensionReader {
 
         granuleCount = nclist.size();
 
-        NetcdfFile ncfile = nclist.get(0); //All files have to have same structure
-        Iterator<Variable> varIter = ncfile.getVariables().iterator();
-        while (varIter.hasNext()) {
-            Variable var = varIter.next();
-            varAggrDimLengths.put(var.getFullName(), new int[var.getRank()]);
-            varGranInTrackLengths.put(var.getFullName(), new HashMap<Integer, Integer>());
+        // McIDAS-V [3158] start: McV looks at every granule, not only the
+        // first (some MODIS granules have slightly different lengths), and
+        // finds the VIIRS fill scans to cut. HYDRA2's:
+        //NetcdfFile ncfile = nclist.get(0); //All files have to have same structure
+        //Iterator<Variable> varIter = ncfile.getVariables().iterator();
+        //while (varIter.hasNext()) {
+        //    Variable var = varIter.next();
+        //    varAggrDimLengths.put(var.getFullName(), new int[var.getRank()]);
+        //    varGranInTrackLengths.put(var.getFullName(), new HashMap<Integer, Integer>());
+        //}
+        NetcdfFile ncfile = null;
+        for (int ncIdx = 0; ncIdx < nclist.size(); ncIdx++) {
+
+            // good place to initialize the cut Range ArrayList for each granule
+            Integer granuleIndex = Integer.valueOf(ncIdx);
+            List<Range> al = new ArrayList<>();
+
+            int cutScanCount = 0;
+
+            ncfile = nclist.get(ncIdx);
+
+            Iterator<Variable> varIter = ncfile.getVariables().iterator();
+            while (varIter.hasNext()) {
+                Variable var = varIter.next();
+                logger.trace("Variable " + var.getShortName() + ", Rank: " + var.getRank());
+                varAggrDimLengths.put(var.getFullName(), new int[var.getRank()]);
+                varGranInTrackLengths.put(var.getFullName(), new HashMap<Integer, Integer>());
+
+                // Here, let's try to check the data for EDR fill lines
+                // and if found, try to handle it by simply adjusting the dimensions
+                // for this granule.  Sound like a plan?  We'll see...
+
+                // TJJ May 2016
+                // "simply adjusting the dimensions" he says
+                // Anyway, we now do this check for EDRs and SDRs, it can manifest for both
+
+                if (isVIIRS) {
+
+                    // look through lat grid, look for missing scans
+                    String varName = var.getShortName();
+                    if (varName.endsWith("Latitude")) {
+                        // iterate through the scan lines, looking for fill lines
+                        // NOTE: we only need to check the first column! so set
+                        // up an appropriate Range to cut the read down significantly
+                        int[] shape = var.getShape();
+                        List<Range> alr = new ArrayList<>();
+                        alr.add(new Range(0, shape[0] - 1, 1));
+                        alr.add(new Range(0, 1, 1));
+                        Array a = var.read(alr);
+                        int granLength = shape[0];
+                        int scanLength = shape[1];
+                        Index index = a.getIndex();
+                        float fVal = 0.0f;
+
+                        int rangeOffset = 0;
+                        boolean prvScanWasCut = false;
+                        boolean needClosingRange = false;
+                        boolean hadCutRanges = false;
+                        boolean someMissing = false;
+
+                        for (int i = 0; i < shape[0]; i++) {
+
+                            someMissing = false;
+                            fVal = a.getFloat(index.set(i, 0));
+                            if (fVal < -90.0f) {
+                                someMissing = true;
+                            }
+
+                            if (someMissing) {
+                                hadCutRanges = true;
+                                cutScanCount++;
+                                logger.trace("Found a cut scan " + i + ", last val: " + fVal);
+                                if ((prvScanWasCut) || (i == 0)) {
+                                    if (i == 0) {
+                                        rangeOffset = 0;
+                                    } else {
+                                        rangeOffset = i + 1;
+                                    }
+                                } else {
+                                    try {
+                                        // We are using 2D ranges
+                                        logger.trace("Adding Range: " + rangeOffset
+                                            + ", " + (i - 1) + ", 1");
+                                        al.add(new Range(rangeOffset, i - 1, 1));
+                                        logger.trace("Adding Range: " + 0 + ", "
+                                            + (scanLength - 1) + ", 1");
+                                        al.add(new Range(0, scanLength - 1, 1));
+                                    } catch (Exception e) {
+                                        logger.trace("problem creating range", e);
+                                    }
+                                    rangeOffset = i;
+                                }
+                                prvScanWasCut = true;
+                            } else {
+                                prvScanWasCut = false;
+                            }
+
+                            // check to see if closing Range needed, good data at end
+                            if ((! prvScanWasCut) && (i == (granLength - 1))) {
+                                if (hadCutRanges) {
+                                    needClosingRange = true;
+                                }
+                            }
+                        }
+
+                        if (needClosingRange) {
+                            // We are using 2D ranges
+                            logger.trace("Adding closing cut range: " + rangeOffset + ", " + (shape[0] - 1) + ", 1");
+                            al.add(new Range(rangeOffset, shape[0] - 1, 1));
+                            al.add(new Range(0, scanLength - 1, 1));
+                        }
+
+                        // if only one contiguous range, process as a normal clean granule
+                        if (! hadCutRanges) {
+                            al.clear();
+                        }
+
+                        logger.debug("Total scans cut this granule: " + cutScanCount);
+
+                    }
+                }
+            }
+            granCutScans.put(granuleIndex, Integer.valueOf(cutScanCount));
+            granCutRanges.put(granuleIndex, al);
         }
+        // McIDAS-V [3158] end
 
 
         for (int ncIdx = 0; ncIdx < nclist.size(); ncIdx++) {
@@ -189,13 +437,33 @@ public class GranuleAggregation implements MultiDimensionReader {
 
             HashMap<String, Variable> varMap = new HashMap<String, Variable>();
             HashMap<String, int[]> varDimLengths = new HashMap<String, int[]>();
-            HashMap<String, Class> varDataType = new HashMap<String, Class>();
+            // McIDAS-V [3158]: DataType, see the fields
+            HashMap<String, DataType> varDataType = new HashMap<String, DataType>();
 
-            varIter = ncfile.getVariables().iterator();
+            // McIDAS-V [3158]: declared here, see the first pass above
+            Iterator<Variable> varIter = ncfile.getVariables().iterator();
             int varInTrackIndex = -1;
             while (varIter.hasNext()) {
                 Variable var = (Variable) varIter.next();
 
+                // McIDAS-V [3158] start: McV's product filter, when a
+                // product list was given
+                if (products != null) {
+                    boolean foundProduct = false;
+                    for (String s : products) {
+                        if (s.contains(var.getFullName())) {
+                            logger.trace("Valid product: " + var.getFullName());
+                            foundProduct = true;
+                            break;
+                        }
+                    }
+
+                    if (! foundProduct) {
+                        logger.trace("Skipping variable: " + var.getFullName());
+                        continue;
+                    }
+                }
+                // McIDAS-V [3158] end
 
                 if (var instanceof Structure) {
                     // simply skip these, applicable only to IASI far as I know
@@ -215,6 +483,8 @@ public class GranuleAggregation implements MultiDimensionReader {
                 String[] dimNames = new String[rank];
                 int[] dimLengths = new int[rank];
                 int cnt = 0;
+                // McIDAS-V [3158]: McV's filter for variables not on the swath dimensions
+                boolean notDisplayable = false;
                 varInTrackIndex = getInTrackIndex(var);
 
                 while (dimIter.hasNext()) {
@@ -224,6 +494,23 @@ public class GranuleAggregation implements MultiDimensionReader {
                     dimLengths[cnt] = dim.getLength();
 
                     if ((s != null) && (!s.isEmpty())) {
+                        // McIDAS-V [3158] start: McV's filter, when a product
+                        // list was given: the first dimension must be the
+                        // in-track one, a band, or (for geolocation) any
+                        if ((products != null) &&
+                                (! s.equals(inTrackDimensionName)) &&
+                                ((! s.startsWith("Band")) && (cnt == 0)) &&
+                                (! varName.endsWith("Latitude")) &&
+                                (! varName.endsWith("latitude")) &&
+                                (! varName.endsWith("Latitude_TC")) &&
+                                (! varName.endsWith("Longitude")) &&
+                                (! varName.endsWith("longitude")) &&
+                                (! varName.endsWith("Longitude_TC")) &&
+                                (! s.equals(crossTrackDimensionName))) {
+                            notDisplayable = true;
+                            break;
+                        }
+                        // McIDAS-V [3158] end
                     } else {
                         String dimName = "dim" + cnt;
                         dimNames[cnt] = dimName;
@@ -231,8 +518,27 @@ public class GranuleAggregation implements MultiDimensionReader {
                     cnt++;
                 }
 
+                // McIDAS-V [3158] start: skip variables not on the swath
+                // dimensions, and take the cut fill scans off the in-track
+                // length (only for a known in-track dimension: McV's did it
+                // before checking, which threw for an unknown one)
+                if (notDisplayable) continue;
+
+                int cutScans = 0;
+                if (! granCutScans.isEmpty() && granCutScans.containsKey(ncIdx)) {
+                    cutScans = granCutScans.get(Integer.valueOf(ncIdx));
+                } else {
+                    granCutScans.put(Integer.valueOf(ncIdx), Integer.valueOf(0));
+                }
+
+                if (varInTrackIndex >= 0) {
+                    dimLengths[varInTrackIndex] = dimLengths[varInTrackIndex] - cutScans;
+                }
+                // McIDAS-V [3158] end
+
                 varDimNames.put(varName, dimNames);
-                varDataType.put(varName, var.getDataType().getPrimitiveClassType());
+                // McIDAS-V [3158]: DataType, see the fields
+                varDataType.put(varName, var.getDataType());
 
 
                 int[] aggrDimLengths = varAggrDimLengths.get(varName);
@@ -252,7 +558,8 @@ public class GranuleAggregation implements MultiDimensionReader {
                 granIdxToInTrackLen.put(ncIdx, Integer.valueOf(dimLengths[varInTrackIndex]));
 
                 dimLengths[varInTrackIndex] = dimLengths[varInTrackIndex] * granuleCount;
-                varDataType.put(varName, var.getDataType().getPrimitiveClassType());
+                // McIDAS-V [3158]: DataType, see the fields
+                varDataType.put(varName, var.getDataType());
             }
 
             // add the new hashmaps to our enclosing lists
@@ -281,6 +588,24 @@ public class GranuleAggregation implements MultiDimensionReader {
 
         // typical sanity check
         if (v == null) return index;
+
+        // McIDAS-V [3158] start: McV's geolocation dimension name. VIIRS
+        // geolocation outside All_Data (and NASA L1B's observation_data) is
+        // on inTrackGeoDimensionName.
+        if ((v.getFullName().endsWith("Latitude")) ||
+                (v.getFullName().endsWith("Latitude_TC")) ||
+                (v.getFullName().endsWith("Longitude")) ||
+                (v.getFullName().endsWith("latitude")) ||
+                (v.getFullName().endsWith("longitude")) ||
+                (v.getFullName().endsWith("Longitude_TC"))) {
+            if ((v.getFullName().startsWith("All_Data")) ||
+                    (v.getFullName().startsWith("observation_data"))) {
+                inTrackName = inTrackDimensionName;
+            } else {
+                inTrackName = inTrackGeoDimensionName;
+            }
+        }
+        // McIDAS-V [3158] end
 
         // pull out the dimensions
         List<Dimension> dList = v.getDimensions();
@@ -341,6 +666,13 @@ public class GranuleAggregation implements MultiDimensionReader {
 
     private synchronized Object readArray(String array_name, int[] start, int[] count, int[] stride, Object obj) throws Exception {
 
+        // McIDAS-V [3158] start: quality flag and LUT names read the variable
+        // they map to; mapName keeps the name asked for, for processArray
+        String mapName = array_name;
+        array_name = mapNameIfQualityFlag(array_name);
+        array_name = mapNameIfLUTVar(array_name);
+        // McIDAS-V [3158] end
+
         // how many dimensions are we dealing with
         int dimensionCount = start.length;
 
@@ -387,6 +719,10 @@ public class GranuleAggregation implements MultiDimensionReader {
         int totalLength = 0;
         int rangeListCount = 0;
         ArrayList<Array> arrayList = new ArrayList<Array>();
+        // McIDAS-V [3158]: the granule each array was read from, for its range
+        // processor (a stride longer than a granule can skip granules, see
+        // Granule.getGranulesSpanned)
+        List<Integer> arrayGranules = new ArrayList<>();
         for (int j = 0; j < granuleSpan; j++) {
             int granIdx = ranges.get(j).granIdx;
             Variable var = varMapList.get(granIdx).get(array_name);
@@ -399,45 +735,150 @@ public class GranuleAggregation implements MultiDimensionReader {
                     rangeList.add(dimensionIdx, rangeSet[rangeListCount][dimensionIdx]);
                 }
                 rangeListCount++;
-                Array subarray = var.read(rangeList);
+
+                // McIDAS-V [3158] start: McV's fill-scan cutting. The granule
+                // lengths above already leave the cut scans out, so rangeList
+                // indexes the granule with them removed. HYDRA2's:
+                //Array subarray = var.read(rangeList);
+                Array subarray;
+
+                // If there were chunks of fill data to remove...
+                List<Range> al = granCutRanges.get(Integer.valueOf(granIdx));
+                if (! al.isEmpty()) {
+                    List<Variable> varChunks = new ArrayList<>();
+                    for (int rangeCount = 0; rangeCount < al.size(); rangeCount += 2) {
+                        List<Range> rl = new ArrayList<>();
+                        rl.add(al.get(rangeCount));
+                        rl.add(al.get(rangeCount + 1));
+                        varChunks.add(var.section(rl));
+                    }
+
+                    int[] newShape = var.getShape();
+                    int cutScans = granCutScans.get(granIdx);
+                    newShape[0] = newShape[0] - cutScans;
+                    logger.trace("New Shape: " + newShape[0] + ", " + newShape[1]);
+                    Array single = Array.factory(var.getDataType(), newShape);
+
+                    // now read variable chunk data into single contiguous array
+                    int idx = 0;
+                    for (Variable v : varChunks) {
+                        Array data = v.read();
+                        IndexIterator ii = data.getIndexIterator();
+                        while (ii.hasNext()) {
+                            single.setFloat(idx, ii.getFloatNext());
+                            idx++;
+                        }
+                    }
+
+                    // finally, apply subset ranges
+                    subarray = single.section(rangeList);
+                    logger.debug("Size of final data array: " + subarray.getSize());
+                } else {
+                    subarray = var.read(rangeList);
+                }
+                // McIDAS-V [3158] end
                 totalLength += subarray.getSize();
                 arrayList.add(subarray);
+                arrayGranules.add(granIdx); // McIDAS-V [3158]
             }
         }
 
 
         // last, concatenate the individual NetCDF arrays pulled out
 
-        Class outType;
-        Class arrayType = getArrayType(array_name);
+        // McIDAS-V [3158] start: McV's output, always float[]: unsigned short
+        // and byte data are widened to int[] for McV's range processing
+        // (unsigned shorts, quality flags, LUTs), other types converted to
+        // float. HYDRA2 keeps the variable's type when there is no range
+        // processor, and passes obj (the subset) to it; see processArray.
+        DataType arrayType = getArrayType(array_name);
         RangeProcessor rngProcessor = varToRangeProcessor.get(array_name);
-        if (rngProcessor == null) {
-            outType = getArrayType(array_name);
-        } else {
-            outType = java.lang.Float.TYPE;
+
+        // TJJ May 2016
+        // I'm starting to think there may be a bug in the Java NetCDF section/subarray
+        // code - I have chased this quite a bit with no solution, the total length
+        // sectioned out sometimes exceeds the total requested. It's almost as if a
+        // previous section length is retained. Anyway, as a hack for now I will just
+        // truncate if this occurs. We also need to watch for overflow in the arraycopy
+        // calls below
+
+        if (count.length < 3) {
+            if (totalLength > (count[0] * count[1])) {
+                totalLength = count[0] * count[1];
+            }
         }
-        Object o = java.lang.reflect.Array.newInstance(outType, totalLength);
+
+        float[] finalArray = new float[totalLength];
 
         int destPos = 0;
-        int granIdx = loGranuleId;
 
-
-        for (Array a : arrayList) {
-            if (a != null) {
-                Object primArray = a.copyTo1DJavaArray();
-                primArray = processArray(arrayType, granIdx, primArray, rngProcessor, obj);
-                System.arraycopy(primArray, 0, o, destPos, (int) a.getSize());
-                destPos += a.getSize();
+        int remaining = totalLength;
+        for (int k = 0; k < arrayList.size(); k++) {
+            Array a = arrayList.get(k);
+            int granIdx = arrayGranules.get(k);
+            Object newPrim = null;
+            if (a.getDataType() == DataType.USHORT) {
+                int[] intArr = new int[totalLength];
+                short[] ushorts = (short[]) a.copyTo1DJavaArray();
+                for (int i = 0; i < ushorts.length; i++) {
+                    short tmp = ushorts[i];
+                    if (tmp < 0) {
+                        intArr[i] = Short.toUnsignedInt(tmp);
+                    } else {
+                        intArr[i] = tmp;
+                    }
+                }
+                newPrim = intArr;
+            } else if (a.getDataType() == DataType.UBYTE) {
+                arrayType = DataType.UBYTE;
+                int[] intArr = new int[totalLength];
+                byte[] ubytes = (byte[]) a.copyTo1DJavaArray();
+                for (int i = 0; i < ubytes.length; i++) {
+                    byte tmp = ubytes[i];
+                    if (tmp < 0) {
+                        intArr[i] = Byte.toUnsignedInt(tmp);
+                    } else {
+                        intArr[i] = tmp;
+                    }
+                }
+                newPrim = intArr;
+            } else {
+                newPrim = a.get1DJavaArray(DataType.FLOAT);
             }
-            granIdx++;
+
+            Object primArray = processArray(
+                mapName, arrayType, granIdx, newPrim, rngProcessor, start, count
+            );
+
+            if (primArray != null) {
+                if (a.getSize() > remaining) {
+                    System.arraycopy(primArray, 0, finalArray, destPos, remaining);
+                } else {
+                    System.arraycopy(primArray, 0, finalArray, destPos, (int) a.getSize());
+                }
+                destPos += a.getSize();
+                remaining -= (int) a.getSize();
+            }
         }
 
-        return o;
+        return finalArray;
+        // McIDAS-V [3158] end
     }
 
-    public HashMap getVarMap() {
+    // McIDAS-V [3158] start: McV's quality flag and LUT setters, and its typed
+    // getVarMap
+    public void setQfMap(Map<String, QualityFlag> qfMap) {
+        this.qfMap = qfMap;
+    }
+
+    public void setLUTMap(Map<String, float[]> lutMap) {
+        this.lutMap = lutMap;
+    }
+
+    public Map<String, Variable> getVarMap() {
         return varMapList.get(0);
     }
+    // McIDAS-V [3158] end
 
     public boolean hasArray(String name) {
         if (varMapList.get(0).get(name) == null) {
@@ -447,12 +888,17 @@ public class GranuleAggregation implements MultiDimensionReader {
         }
     }
 
-    public ArrayList<NetCDFFile> getReaders() {
+    // McIDAS-V [3158]: a List, see the fields
+    public List<NetCDFFile> getReaders() {
         return this.ncdfal;
     }
 
+    // McIDAS-V [3158] start: McV's range processing (DataType, unsigned
+    // shorts, quality flags, LUTs) until RangeProcessor is merged. HYDRA2's
+    // passes the subset (obj) on and has an int[] path:
+    //private Object processArray(Class arrayType, int granIdx, Object values, RangeProcessor rngProcessor, Object obj) {
     /* pass individual granule pieces just read from dataset through the RangeProcessor */
-    private Object processArray(Class arrayType, int granIdx, Object values, RangeProcessor rngProcessor, Object obj) {
+    private Object processArray(String mapName, DataType arrayType, int granIdx, Object values, RangeProcessor rngProcessor, int[] start, int[] count) {
 
         if (rngProcessor == null) {
             return values;
@@ -461,21 +907,41 @@ public class GranuleAggregation implements MultiDimensionReader {
 
             Object outArray = null;
 
-            if (arrayType == Short.TYPE) {
-                outArray = rngProcessor.processRange((short[]) values, (HashMap) obj);
-            } else if (arrayType == Byte.TYPE) {
-                outArray = rngProcessor.processRange((byte[]) values, (HashMap) obj);
-            } else if (arrayType == Integer.TYPE) {
-                outArray = rngProcessor.processRange((int[]) values, (HashMap) obj);
-            } else if (arrayType == Float.TYPE) {
-                outArray = rngProcessor.processRange((float[]) values, (HashMap) obj);
-            } else if (arrayType == Double.TYPE) {
-                outArray = rngProcessor.processRange((double[]) values, (HashMap) obj);
+            if (arrayType == DataType.SHORT) {
+                // if variable is a LUT var, apply LUT
+                if ((lutMap != null) && (lutMap.containsKey(mapName))) {
+                    float lut[] = lutMap.get(mapName);
+                    outArray = rngProcessor.processRangeApplyLUT((short[]) values, lut);
+                } else {
+                    outArray = rngProcessor.processRange((short[]) values, null);
+                }
+            } else if (arrayType == DataType.BYTE || arrayType == DataType.UBYTE) {
+                // if variable is a bit-field quality flag, apply mask
+                if ((qfMap != null) && (qfMap.containsKey(origName))) {
+                    QualityFlag qf = qfMap.get(origName);
+                    outArray = rngProcessor.processRangeQualityFlag((int []) values, null, qf);
+                } else {
+                    outArray = rngProcessor.processRange((byte[]) values, null);
+                }
+            } else if (arrayType == DataType.FLOAT) {
+                outArray = rngProcessor.processRange((float[]) values, null);
+            } else if (arrayType == DataType.DOUBLE) {
+                outArray = rngProcessor.processRange((double[]) values, null);
+            } else if (arrayType == DataType.USHORT) {
+                AggregationRangeProcessor aggRangeProc = ((AggregationRangeProcessor) rngProcessor);
+                // if variable is a LUT var, apply LUT
+                if ((lutMap != null) && (lutMap.containsKey(mapName))) {
+                    float lut[] = lutMap.get(mapName);
+                    outArray = aggRangeProc.processRangeUshortsApplyLUT((int[]) values, lut);
+                } else {
+                    outArray = aggRangeProc.processRangeUshort((int[]) values, null);
+                }
             }
 
             return outArray;
         }
     }
+    // McIDAS-V [3158] end
 
     /* Application can supply a RangeProcessor for a variable 'arrayName'.
      *  This effectively applies rangeProcessor to individual granule segments *prior* to assembling the

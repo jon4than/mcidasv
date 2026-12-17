@@ -64,7 +64,8 @@ public class AggregationRangeProcessor extends RangeProcessor {
 			setHasMultiDimensionScale(true);
 		}
 
-		aggrReader.addRangeProcessor(
+		// McIDAS-V [3158]: GranuleAggregation's method has HYDRA2's name
+		aggrReader.addPreProcessor(
 				(String) metadata.get(SwathAdapter.array_name), this);
 	}
 

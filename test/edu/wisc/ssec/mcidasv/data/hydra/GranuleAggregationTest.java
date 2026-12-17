@@ -45,7 +45,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -153,10 +152,6 @@ class GranuleAggregationTest {
         }
     }
 
-    @Disabled("Known bug: a strided read that starts after line 0 and crosses a granule boundary "
-        + "is off by one line after the boundary (start 1, count 4, stride 2 over granules of 7, 5 "
-        + "and 9 lines gives line 8 where line 7 is wanted), and sometimes short. HYDRA2's Granule "
-        + "arithmetic fixes it [3158]")
     @Test
     void stridedReadsFromInsideTheSwathMatchTheGranules() throws Exception {
         for (int[] lengths : new int[][] {{5, 5, 5}, {7, 5, 9}}) {
@@ -168,9 +163,6 @@ class GranuleAggregationTest {
         }
     }
 
-    @Disabled("Known bug: a stride longer than a granule throws InvalidRangeException, because the "
-        + "range arithmetic steps at most one granule at a time (start 0, count 2, stride 10 over "
-        + "three granules of 5 lines)")
     @Test
     void stridesLongerThanAGranuleMatchTheGranules() throws Exception {
         int[] lengths = {5, 5, 5};
@@ -229,7 +221,6 @@ class GranuleAggregationTest {
         assertNoWrongReads(lengths, wrong);
     }
 
-    @Disabled("Known bug: same as stridedReadsFromInsideTheSwathMatchTheGranules, with fill scans cut")
     @Test
     void stridedReadsFromInsideTheSwathSkipCutFillScans() throws Exception {
         int[] lengths = {6, 6, 6};
@@ -312,6 +303,52 @@ class GranuleAggregationTest {
         assertTrue(Float.isNaN(fromGranuleOne[1]), "line 9");
         assertEquals(MARKED_VALUE, fromGranuleOne[2], "line 10");
         assertEquals(MARKED_VALUE, fromGranuleOne[3], "line 11");
+    }
+
+    @Test
+    void readThatSkipsAGranuleUsesTheRangeProcessorOfEachGranuleRead() throws Exception {
+        aggregation = aggregate(new int[] {5, 5, 5}, NO_FILL, false);
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put(SwathAdapter.array_name, "marked");
+        metadata.put("scale_name", "scale_factor");
+        metadata.put("offset_name", "add_offset");
+        metadata.put("fill_value_name", "_FillValue");
+        RangeProcessor.createRangeProcessor(aggregation, metadata);
+
+        // lines 0 and 10 are in granules 0 and 2; granule 1, whose fill value
+        // the marked values have, is stepped over
+        float[] values = aggregation.getFloatArray("marked", new int[] {0, 0}, new int[] {2, 1}, new int[] {10, 1});
+        assertEquals(MARKED_VALUE, values[0], "line 0");
+        assertEquals(MARKED_VALUE, values[1], "line 10");
+    }
+
+    // ---------------------------------------------------------------------
+    // HYDRA2's constructors
+    // ---------------------------------------------------------------------
+
+    @Test
+    void inTrackNameConstructorReadsEveryVariableAndCutsNothing() throws Exception {
+        int[] lengths = {6, 6};
+        int[][] fill = {{2, 3}, {}};
+        aggregation = new GranuleAggregation(writeGranules(lengths, fill), "Track");
+
+        assertTrue(aggregation.hasArray("unlisted"));
+        assertArrayEquals(new int[] {12, X}, aggregation.getDimensionLengths("data"));
+        assertArrayEquals(expectedValues(allLines(lengths), 0, X, 1), readAll(aggregation, 12));
+    }
+
+    @Test
+    void rankConstructorTakesTheInTrackIndexFromTheRank() throws Exception {
+        int[] lengths = {5, 5, 5};
+        HashMap<Integer, Integer> rankToInTrackIndex = new HashMap<>();
+        rankToInTrackIndex.put(2, 0);
+        aggregation = new GranuleAggregation(writeGranules(lengths, NO_FILL), rankToInTrackIndex);
+
+        assertArrayEquals(new int[] {15, X}, aggregation.getDimensionLengths("data"));
+        // lines 1, 3, ..., 13: across both granule boundaries
+        int[] lines = {1, 3, 5, 7, 9, 11, 13};
+        float[] values = aggregation.getFloatArray("data", new int[] {1, 0}, new int[] {7, X}, new int[] {2, 1});
+        assertArrayEquals(expectedValues(lines, 0, X, 1), values);
     }
 
     // ---------------------------------------------------------------------

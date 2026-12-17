@@ -90,15 +90,34 @@ public class Granule {
                 segments.add(segment); // add middle segments
 
 
+                // McIDAS-V [3158] start: move on to the granule that holds
+                // pos. A stride longer than a granule can step over whole
+                // granules; HYDRA2's moved on by one granule only, so the
+                // next range started past the end of that granule. HYDRA2's:
+                //granIdx += 1;
+                //segStart = (pos - 1) - (totLen - 1); //make sure zero-based index
+                //...
+                //totLen += granules.get(granIdx).trackLen;
+
+                // totLen is the length of granules 0 to granIdx, so it is also
+                // the swath line where granule granIdx + 1 starts
+                int granFirstLine = totLen;
                 granIdx += 1;
-                segStart = (pos - 1) - (totLen - 1); //make sure zero-based index
+                totLen += granules.get(granIdx).trackLen;
+                while (pos > totLen - 1) {
+                    granFirstLine = totLen;
+                    granIdx += 1;
+                    totLen += granules.get(granIdx).trackLen;
+                }
+                // pos counted from the first line of its granule
+                segStart = pos - granFirstLine;
+                // McIDAS-V [3158] end
 
                 segment = new Segment();
                 segment.granIdx = granIdx;
                 segment.start = segStart;
                 segCnt = 1;
                 segment.count = segCnt;
-                totLen += granules.get(granIdx).trackLen;
             }
         }
 
