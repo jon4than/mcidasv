@@ -28,22 +28,20 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
+import java.util.HashMap;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.StringTokenizer;
+
 
 public class AIRS_L1B_Spectrum extends SpectrumAdapter {
 
     String propertyFileName;
     float[] srf_centroid_freq;
     int[] radiance_quality;
-    private static final float AIRS_VALID_MIN = 0.0f;
-    private static final float AIRS_MISSING_VALUE = -9999.0f;
 
-    public AIRS_L1B_Spectrum(MultiDimensionReader reader, HashMap<String, Object> metadata) {
+    public AIRS_L1B_Spectrum(MultiDimensionReader reader, HashMap metadata) {
         super(reader, metadata);
     }
 
@@ -57,10 +55,8 @@ public class AIRS_L1B_Spectrum extends SpectrumAdapter {
         int cnt = 0;
         while (true) {
             String line = ancillaryReader.readLine();
-            if (line == null)
-                break;
-            if (line.startsWith("!"))
-                continue;
+            if (line == null) break;
+            if (line.startsWith("!")) continue;
             StringTokenizer strTok = new StringTokenizer(line);
             String[] tokens = new String[strTok.countTokens()];
             int tokCnt = 0;
@@ -78,42 +74,21 @@ public class AIRS_L1B_Spectrum extends SpectrumAdapter {
         return srf_centroid_freq;
     }
 
-    @Override
-
     public float[] processRange(float[] range, Object subset) {
         for (int k = 0; k < numChannels; k++) {
-            if (radiance_quality[k] != 0)
-                range[k] = Float.NaN;
+            if (radiance_quality[k] != 0) range[k] = Float.NaN;
         }
         float[] new_range = sortRange(range);
-        
-        // TJJ Jul 2016, Patch for Inq #2382
-        for (int k = 0; k < new_range.length; k++) {
-            if ((new_range[k] < AIRS_VALID_MIN) || (new_range[k] == AIRS_MISSING_VALUE)) {
-                new_range[k] = Float.NaN;
-            }
-        }
-        
         return new_range;
     }
-
-    @Override
 
     public double[] processRange(double[] range, Object subset) {
         for (int k = 0; k < numChannels; k++) {
-            if (radiance_quality[k] != 0)
-                range[k] = Double.NaN;
+            if (radiance_quality[k] != 0) range[k] = Double.NaN;
         }
         double[] new_range = sortRange(range);
-        
-        // TJJ Jul 2016, Patch for Inq #2382
-        for (int k = 0; k < new_range.length; k++) {
-            if ((new_range[k] < AIRS_VALID_MIN) || (new_range[k] == AIRS_MISSING_VALUE)) {
-                new_range[k] = Double.NaN;
-            }
-        }
-        
         return new_range;
     }
+
 
 }
