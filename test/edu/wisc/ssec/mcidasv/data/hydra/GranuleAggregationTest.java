@@ -1,0 +1,539 @@
+/*
+ * This file is part of McIDAS-V
+ *
+ * Copyright 2007-2026
+ * Space Science and Engineering Center (SSEC)
+ * University of Wisconsin - Madison
+ * 1225 W. Dayton Street, Madison, WI 53706, USA
+ * https://www.ssec.wisc.edu/mcidas/
+ *
+ * All Rights Reserved
+ *
+ * McIDAS-V is built on Unidata's IDV and SSEC's VisAD libraries, and
+ * some McIDAS-V source code is based on IDV and VisAD source code.
+ *
+ * McIDAS-V is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * McIDAS-V is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser Public License
+ * along with this program.  If not, see https://www.gnu.org/licenses/.
+ */
+
+
+package edu.wisc.ssec.mcidasv.data.hydra;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import edu.wisc.ssec.mcidasv.data.QualityFlag;
+
+import ucar.ma2.ArrayFloat;
+import ucar.ma2.DataType;
+import ucar.nc2.Attribute;
+import ucar.nc2.write.NetcdfFormatWriter;
+
+/**
+ * Characterization tests for {@link GranuleAggregation}, written before
+ * HYDRA2's version of the class was merged [3158].
+ *
+ * <p>Each test writes a few netCDF-3 granules into a temporary directory and
+ * reads them through one aggregation, as {@code SuomiNPPDataSource} does with
+ * VIIRS granules. Every granule has the in-track dimension {@code Track}
+ * (its length varies by test) and the cross-track dimension {@code XTrack}
+ * ({@value #X} elements), and these variables:
+ * <ul>
+ *   <li>{@code data(Track, XTrack)}, float, value {@code 100 * row + col},
+ *       where row counts lines from the start of the first granule, before any
+ *       fill scans are cut; so every value says which line and element it came
+ *       from;</li>
+ *   <li>{@code Latitude(Track, XTrack)}, float, 45 except on the lines a test
+ *       marks as fill scans, where it is -999 (the aggregation cuts lines whose
+ *       first latitude is below -90 from VIIRS granules);</li>
+ *   <li>{@code marked(Track, XTrack)}, float, -1001 everywhere, with a
+ *       {@code _FillValue} of -1000 minus the granule number, so the value is
+ *       fill in granule 1 only;</li>
+ *   <li>{@code profile(Level, XTrack)}, in the product list but not on the
+ *       swath dimensions;</li>
+ *   <li>{@code unlisted(Track, XTrack)}, not in the product list.</li>
+ * </ul>
+ */
+class GranuleAggregationTest {
+
+    /** Cross-track length of every granule. */
+    private static final int X = 5;
+
+    private static final float GOOD_LATITUDE = 45.0f;
+    private static final float FILL_LATITUDE = -999.0f;
+
+    /** Value of every {@code marked} element; it is the fill value of granule 1 only. */
+    private static final float MARKED_VALUE = -1001.0f;
+
+    private static final Set<String> PRODUCTS =
+        new HashSet<>(Arrays.asList("data", "Latitude", "marked", "profile"));
+
+    /** No lines are fill scans. */
+    private static final int[][] NO_FILL = null;
+
+    @TempDir
+    Path dir;
+
+    private GranuleAggregation aggregation;
+
+    @AfterEach
+    void close() throws Exception {
+        if (aggregation != null) {
+            aggregation.close();
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Shape and filtering
+    // ---------------------------------------------------------------------
+
+    @Test
+    void aggregatedLengthIsTheSumOfTheGranuleLengths() throws Exception {
+        aggregation = aggregate(new int[] {7, 5, 9}, NO_FILL, false);
+
+        assertArrayEquals(new int[] {21, X}, aggregation.getDimensionLengths("data"));
+        assertArrayEquals(new String[] {"Track", "XTrack"}, aggregation.getDimensionNames("data"));
+        assertEquals(DataType.FLOAT, aggregation.getArrayType("data"));
+    }
+
+    @Test
+    void variablesNotInTheProductListAreLeftOut() throws Exception {
+        aggregation = aggregate(new int[] {5, 5}, NO_FILL, false);
+
+        assertTrue(aggregation.hasArray("data"));
+        assertFalse(aggregation.hasArray("unlisted"));
+    }
+
+    @Test
+    void variablesNotOnTheSwathDimensionsGetNoDimensionNames() throws Exception {
+        aggregation = aggregate(new int[] {5, 5}, NO_FILL, false);
+
+        assertNull(aggregation.getDimensionNames("profile"));
+    }
+
+    // ---------------------------------------------------------------------
+    // In-track subsets across granule boundaries
+    // ---------------------------------------------------------------------
+
+    @Test
+    void readsFromLineZeroOrWithStrideOneMatchTheGranules() throws Exception {
+        for (int[] lengths : new int[][] {{5, 5, 5}, {7, 5, 9}}) {
+            aggregation = aggregate(lengths, NO_FILL, false);
+            List<String> wrong = readEverySubset(aggregation, allLines(lengths), 1, min(lengths), SubsetKind.FROM_LINE_ZERO_OR_STRIDE_ONE);
+            aggregation.close();
+            aggregation = null;
+            assertNoWrongReads(lengths, wrong);
+        }
+    }
+
+    @Disabled("Known bug: a strided read that starts after line 0 and crosses a granule boundary "
+        + "is off by one line after the boundary (start 1, count 4, stride 2 over granules of 7, 5 "
+        + "and 9 lines gives line 8 where line 7 is wanted), and sometimes short. HYDRA2's Granule "
+        + "arithmetic fixes it [3158]")
+    @Test
+    void stridedReadsFromInsideTheSwathMatchTheGranules() throws Exception {
+        for (int[] lengths : new int[][] {{5, 5, 5}, {7, 5, 9}}) {
+            aggregation = aggregate(lengths, NO_FILL, false);
+            List<String> wrong = readEverySubset(aggregation, allLines(lengths), 1, min(lengths), SubsetKind.STRIDED_FROM_INSIDE);
+            aggregation.close();
+            aggregation = null;
+            assertNoWrongReads(lengths, wrong);
+        }
+    }
+
+    @Disabled("Known bug: a stride longer than a granule throws InvalidRangeException, because the "
+        + "range arithmetic steps at most one granule at a time (start 0, count 2, stride 10 over "
+        + "three granules of 5 lines)")
+    @Test
+    void stridesLongerThanAGranuleMatchTheGranules() throws Exception {
+        int[] lengths = {5, 5, 5};
+        aggregation = aggregate(lengths, NO_FILL, false);
+        List<String> wrong = readEverySubset(aggregation, allLines(lengths), min(lengths) + 1, sum(lengths), SubsetKind.ANY);
+        assertNoWrongReads(lengths, wrong);
+    }
+
+    // ---------------------------------------------------------------------
+    // VIIRS fill scans
+    // ---------------------------------------------------------------------
+
+    @Test
+    void fillScansAreCutFromVIIRSGranules() throws Exception {
+        // granule 0 has fill on its lines 2 and 3
+        int[] lengths = {6, 6};
+        int[][] fill = {{2, 3}, {}};
+        aggregation = aggregate(lengths, fill, true);
+
+        assertArrayEquals(new int[] {10, X}, aggregation.getDimensionLengths("data"));
+        int[] keptLines = {0, 1, 4, 5, 6, 7, 8, 9, 10, 11};
+        assertArrayEquals(expectedValues(keptLines, 0, X, 1), readAll(aggregation, 10));
+    }
+
+    @Test
+    void leadingAndTrailingFillScansAreCut() throws Exception {
+        // granule 0 starts with two fill lines, granule 1 ends with two
+        int[] lengths = {6, 6};
+        int[][] fill = {{0, 1}, {4, 5}};
+        aggregation = aggregate(lengths, fill, true);
+
+        assertArrayEquals(new int[] {8, X}, aggregation.getDimensionLengths("data"));
+        int[] keptLines = {2, 3, 4, 5, 6, 7, 8, 9};
+        assertArrayEquals(expectedValues(keptLines, 0, X, 1), readAll(aggregation, 8));
+    }
+
+    @Test
+    void fillScansAreKeptWhenTheGranulesAreNotVIIRS() throws Exception {
+        int[] lengths = {6, 6};
+        int[][] fill = {{2, 3}, {}};
+        aggregation = aggregate(lengths, fill, false);
+
+        assertArrayEquals(new int[] {12, X}, aggregation.getDimensionLengths("data"));
+        assertArrayEquals(expectedValues(allLines(lengths), 0, X, 1), readAll(aggregation, 12));
+    }
+
+    @Test
+    void readsFromLineZeroOrWithStrideOneSkipCutFillScans() throws Exception {
+        // the middle granule loses its lines 2 and 3 (lines 8 and 9 overall)
+        int[] lengths = {6, 6, 6};
+        int[][] fill = {{}, {2, 3}, {}};
+        aggregation = aggregate(lengths, fill, true);
+
+        int[] keptLines = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17};
+        List<String> wrong = readEverySubset(aggregation, keptLines, 1, 4, SubsetKind.FROM_LINE_ZERO_OR_STRIDE_ONE);
+        assertNoWrongReads(lengths, wrong);
+    }
+
+    @Disabled("Known bug: same as stridedReadsFromInsideTheSwathMatchTheGranules, with fill scans cut")
+    @Test
+    void stridedReadsFromInsideTheSwathSkipCutFillScans() throws Exception {
+        int[] lengths = {6, 6, 6};
+        int[][] fill = {{}, {2, 3}, {}};
+        aggregation = aggregate(lengths, fill, true);
+
+        int[] keptLines = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17};
+        List<String> wrong = readEverySubset(aggregation, keptLines, 1, 4, SubsetKind.STRIDED_FROM_INSIDE);
+        assertNoWrongReads(lengths, wrong);
+    }
+
+    // ---------------------------------------------------------------------
+    // Quality flag and LUT names
+    // ---------------------------------------------------------------------
+
+    @Test
+    void qualityFlagNameReadsItsPackedVariable() throws Exception {
+        int[] lengths = {5, 5};
+        aggregation = aggregate(lengths, NO_FILL, false);
+        QualityFlag flag = new QualityFlag(0, 1, "Flag", new HashMap<>());
+        flag.setPackedName("data");
+        Map<String, QualityFlag> flags = new HashMap<>();
+        flags.put("Flag", flag);
+        aggregation.setQfMap(flags);
+
+        assertEquals(DataType.FLOAT, aggregation.getArrayType("Flag"));
+        assertArrayEquals(new int[] {10, X}, aggregation.getDimensionLengths("Flag"));
+        assertArrayEquals(new String[] {"Track", "XTrack"}, aggregation.getDimensionNames("Flag"));
+        float[] values = aggregation.getFloatArray("Flag", new int[] {0, 0}, new int[] {10, X}, new int[] {1, 1});
+        assertArrayEquals(expectedValues(allLines(lengths), 0, X, 1), values);
+    }
+
+    @Test
+    void lutNameReadsTheVariableWithoutItsLastThreeCharacters() throws Exception {
+        int[] lengths = {5, 5};
+        aggregation = aggregate(lengths, NO_FILL, false);
+        Map<String, float[]> luts = new HashMap<>();
+        luts.put("dataLUT", new float[] {0.0f, 1.0f});
+        aggregation.setLUTMap(luts);
+
+        assertEquals(DataType.FLOAT, aggregation.getArrayType("dataLUT"));
+        assertArrayEquals(new int[] {10, X}, aggregation.getDimensionLengths("dataLUT"));
+        float[] values = aggregation.getFloatArray("dataLUT", new int[] {0, 0}, new int[] {10, X}, new int[] {1, 1});
+        assertArrayEquals(expectedValues(allLines(lengths), 0, X, 1), values);
+    }
+
+    // ---------------------------------------------------------------------
+    // Range processing per granule
+    // ---------------------------------------------------------------------
+
+    @Test
+    void eachGranuleUsesItsOwnRangeProcessor() throws Exception {
+        aggregation = aggregate(new int[] {5, 5, 5}, NO_FILL, false);
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put(SwathAdapter.array_name, "marked");
+        metadata.put("scale_name", "scale_factor");
+        metadata.put("offset_name", "add_offset");
+        metadata.put("fill_value_name", "_FillValue");
+        // registers itself with the aggregation for "marked"
+        RangeProcessor.createRangeProcessor(aggregation, metadata);
+
+        // the whole swath: only granule 1 (lines 5 to 9) is fill
+        float[] all = aggregation.getFloatArray("marked", new int[] {0, 0}, new int[] {15, X}, new int[] {1, 1});
+        for (int line = 0; line < 15; line++) {
+            boolean inGranuleOne = (line >= 5) && (line <= 9);
+            for (int col = 0; col < X; col++) {
+                float value = all[line * X + col];
+                String where = "line " + line + ", element " + col;
+                if (inGranuleOne) {
+                    assertTrue(Float.isNaN(value), where + " should be fill");
+                } else {
+                    assertEquals(MARKED_VALUE, value, where);
+                }
+            }
+        }
+
+        // a read starting in granule 1 still uses granule 1's fill value there
+        float[] fromGranuleOne = aggregation.getFloatArray("marked", new int[] {8, 0}, new int[] {4, 1}, new int[] {1, 1});
+        assertTrue(Float.isNaN(fromGranuleOne[0]), "line 8");
+        assertTrue(Float.isNaN(fromGranuleOne[1]), "line 9");
+        assertEquals(MARKED_VALUE, fromGranuleOne[2], "line 10");
+        assertEquals(MARKED_VALUE, fromGranuleOne[3], "line 11");
+    }
+
+    // ---------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------
+
+    /** Which in-track subsets {@link #readEverySubset} reads. */
+    private enum SubsetKind {
+        /** Start at line 0, or stride 1: reads McV's arithmetic gets right. */
+        FROM_LINE_ZERO_OR_STRIDE_ONE,
+        /** Start after line 0 with stride over 1. */
+        STRIDED_FROM_INSIDE,
+        /** Every start. */
+        ANY
+    }
+
+    /**
+     * Reads {@code data} through the aggregation for every in-track start,
+     * count and stride of the given kind, with two cross-track subsets (all
+     * elements; elements 1 and 3), and compares each read with the values
+     * expected from the lines the aggregation keeps.
+     *
+     * @param keptLines for each line of the aggregation, the line of the
+     *     uncut granules it should come from
+     * @param minStride smallest in-track stride to read
+     * @param maxStride largest in-track stride to read
+     *
+     * @return one description per wrong read or exception; empty if all
+     *     reads were right
+     */
+    private static List<String> readEverySubset(GranuleAggregation reader, int[] keptLines, int minStride, int maxStride, SubsetKind kind) {
+        List<String> wrong = new ArrayList<>();
+        int total = keptLines.length;
+
+        // cross-track subsets as {start, count, stride}
+        int[][] crossTrackSubsets = {{0, X, 1}, {1, 2, 2}};
+
+        for (int[] crossTrack : crossTrackSubsets) {
+            for (int start = 0; start < total; start++) {
+                for (int stride = minStride; stride <= maxStride; stride++) {
+                    if (!isWanted(kind, start, stride)) {
+                        continue;
+                    }
+                    // most lines that fit from start to the last line
+                    int maxCount = (total - 1 - start) / stride + 1;
+                    for (int count = 1; count <= maxCount; count++) {
+                        int[] lines = new int[count];
+                        for (int i = 0; i < count; i++) {
+                            lines[i] = keptLines[start + i * stride];
+                        }
+                        float[] expected = expectedValues(lines, crossTrack[0], crossTrack[1], crossTrack[2]);
+                        String read = "start " + start + ", count " + count + ", stride " + stride
+                            + ", cross-track " + Arrays.toString(crossTrack);
+                        try {
+                            float[] got = reader.getFloatArray("data",
+                                new int[] {start, crossTrack[0]},
+                                new int[] {count, crossTrack[1]},
+                                new int[] {stride, crossTrack[2]});
+                            if (!Arrays.equals(expected, got)) {
+                                wrong.add(read + ": " + describeDifference(expected, got));
+                            }
+                        } catch (Exception e) {
+                            wrong.add(read + ": " + e);
+                        }
+                    }
+                }
+            }
+        }
+        return wrong;
+    }
+
+    private static boolean isWanted(SubsetKind kind, int start, int stride) {
+        if (kind == SubsetKind.FROM_LINE_ZERO_OR_STRIDE_ONE) {
+            return (start == 0) || (stride == 1);
+        }
+        if (kind == SubsetKind.STRIDED_FROM_INSIDE) {
+            return (start > 0) && (stride > 1);
+        }
+        return true;
+    }
+
+    private static String describeDifference(float[] expected, float[] got) {
+        int first = 0;
+        int shorter = Math.min(expected.length, got.length);
+        while ((first < shorter) && (expected[first] == got[first])) {
+            first++;
+        }
+        String gotValue = (first < got.length) ? String.valueOf(got[first]) : "nothing";
+        String expectedValue = (first < expected.length) ? String.valueOf(expected[first]) : "nothing";
+        return got.length + " values instead of " + expected.length + ", first difference at " + first
+            + ": " + gotValue + " instead of " + expectedValue;
+    }
+
+    private static void assertNoWrongReads(int[] lengths, List<String> wrong) {
+        StringBuilder message = new StringBuilder();
+        message.append(wrong.size()).append(" wrong reads over granules ").append(Arrays.toString(lengths));
+        int shown = Math.min(wrong.size(), 5);
+        for (int i = 0; i < shown; i++) {
+            message.append("\n  ").append(wrong.get(i));
+        }
+        assertTrue(wrong.isEmpty(), message.toString());
+    }
+
+    /**
+     * Expected {@code data} values for the given lines, line by line, each
+     * with {@code count} elements from {@code start} every {@code stride}.
+     */
+    private static float[] expectedValues(int[] lines, int start, int count, int stride) {
+        float[] values = new float[lines.length * count];
+        for (int i = 0; i < lines.length; i++) {
+            for (int j = 0; j < count; j++) {
+                int col = start + j * stride;
+                values[i * count + j] = 100 * lines[i] + col;
+            }
+        }
+        return values;
+    }
+
+    private static float[] readAll(GranuleAggregation reader, int lines) throws Exception {
+        return reader.getFloatArray("data", new int[] {0, 0}, new int[] {lines, X}, new int[] {1, 1});
+    }
+
+    /** Lines 0 to the total length minus 1: the kept lines when nothing is cut. */
+    private static int[] allLines(int[] lengths) {
+        int[] lines = new int[sum(lengths)];
+        for (int i = 0; i < lines.length; i++) {
+            lines[i] = i;
+        }
+        return lines;
+    }
+
+    private static int sum(int[] values) {
+        int total = 0;
+        for (int v : values) {
+            total += v;
+        }
+        return total;
+    }
+
+    private static int min(int[] values) {
+        int smallest = Integer.MAX_VALUE;
+        for (int v : values) {
+            smallest = Math.min(smallest, v);
+        }
+        return smallest;
+    }
+
+    /**
+     * Writes one granule per entry of {@code lengths} and aggregates them with
+     * McV's constructor, as {@code SuomiNPPDataSource} does for VIIRS.
+     *
+     * @param fill see {@link #writeGranules}
+     * @param isVIIRS whether the aggregation cuts fill scans
+     */
+    private GranuleAggregation aggregate(int[] lengths, int[][] fill, boolean isVIIRS) throws Exception {
+        List<NetCDFFile> granules = writeGranules(lengths, fill);
+        return new GranuleAggregation(granules, PRODUCTS, "Track", "XTrack", isVIIRS);
+    }
+
+    /**
+     * Writes one granule per entry of {@code lengths} and opens each.
+     *
+     * @param fill for each granule, its lines (counted from the granule's
+     *     first line) whose latitude is fill; {@code null} for none
+     */
+    private ArrayList<NetCDFFile> writeGranules(int[] lengths, int[][] fill) throws Exception {
+        ArrayList<NetCDFFile> granules = new ArrayList<>();
+        int firstLine = 0;
+        for (int g = 0; g < lengths.length; g++) {
+            int[] fillLines = (fill == null) ? new int[0] : fill[g];
+            Path path = dir.resolve("granule" + g + "-" + System.nanoTime() + ".nc");
+            writeGranule(path, g, lengths[g], firstLine, fillLines);
+            granules.add(new NetCDFFile(path.toString()));
+            firstLine += lengths[g];
+        }
+        return granules;
+    }
+
+    /**
+     * Writes one granule (see the class comment).
+     *
+     * @param granule granule number, which sets {@code marked}'s fill value
+     * @param lines in-track length
+     * @param firstLine line number of this granule's first line in the whole
+     *     swath, which sets the {@code data} values
+     * @param fillLines lines of this granule whose latitude is fill
+     */
+    private static void writeGranule(Path path, int granule, int lines, int firstLine, int[] fillLines) throws Exception {
+        int levels = 2;
+        NetcdfFormatWriter.Builder builder = NetcdfFormatWriter.createNewNetcdf3(path.toString());
+        builder.addDimension("Track", lines);
+        builder.addDimension("XTrack", X);
+        builder.addDimension("Level", levels);
+        builder.addVariable("data", DataType.FLOAT, "Track XTrack");
+        builder.addVariable("Latitude", DataType.FLOAT, "Track XTrack");
+        builder.addVariable("marked", DataType.FLOAT, "Track XTrack")
+            .addAttribute(new Attribute("_FillValue", -1000.0f - granule));
+        builder.addVariable("profile", DataType.FLOAT, "Level XTrack");
+        builder.addVariable("unlisted", DataType.FLOAT, "Track XTrack");
+
+        Set<Integer> fillSet = new HashSet<>();
+        for (int line : fillLines) {
+            fillSet.add(line);
+        }
+
+        ArrayFloat.D2 data = new ArrayFloat.D2(lines, X);
+        ArrayFloat.D2 latitude = new ArrayFloat.D2(lines, X);
+        ArrayFloat.D2 marked = new ArrayFloat.D2(lines, X);
+        for (int line = 0; line < lines; line++) {
+            float lat = fillSet.contains(line) ? FILL_LATITUDE : GOOD_LATITUDE;
+            for (int col = 0; col < X; col++) {
+                data.set(line, col, 100 * (firstLine + line) + col);
+                latitude.set(line, col, lat);
+                marked.set(line, col, MARKED_VALUE);
+            }
+        }
+        try (NetcdfFormatWriter writer = builder.build()) {
+            writer.write("data", data);
+            writer.write("Latitude", latitude);
+            writer.write("marked", marked);
+            writer.write("profile", new ArrayFloat.D2(levels, X));
+            writer.write("unlisted", new ArrayFloat.D2(lines, X));
+        }
+    }
+}
