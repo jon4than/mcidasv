@@ -40,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import visad.FlatField;
@@ -75,21 +76,38 @@ class MultiDimensionAdapterTest {
      * geolocation, all {@code LINES x ELEMS}, flattened row-major.
      */
     private static InMemoryReader reader(boolean shortData) {
+        return reader(shortData ? short.class : float.class);
+    }
+
+    /**
+     * A reader as {@link #reader(boolean)}, with the data array as float,
+     * short or int.
+     */
+    private static InMemoryReader reader(Class<?> dataType) {
         int pixels = LINES * ELEMS;
         float[] floats = new float[pixels];
         short[] shorts = new short[pixels];
         float[] lons = new float[pixels];
         float[] lats = new float[pixels];
+        int[] ints = new int[pixels];
         for (int line = 0; line < LINES; line++) {
             for (int elem = 0; elem < ELEMS; elem++) {
                 int k = line * ELEMS + elem;
                 floats[k] = pixelValue(line, elem);
                 shorts[k] = (short) pixelValue(line, elem);
+                ints[k] = (int) pixelValue(line, elem);
                 lons[k] = (float) (-100.0 + 0.01 * elem);
                 lats[k] = (float) (30.0 + 0.01 * line);
             }
         }
-        Object values = shortData ? shorts : floats;
+        Object values;
+        if (dataType == short.class) {
+            values = shorts;
+        } else if (dataType == int.class) {
+            values = ints;
+        } else {
+            values = floats;
+        }
         InMemoryReader reader = new InMemoryReader();
         reader.addArray(DATA, new String[] {"line", "elem"}, new int[] {LINES, ELEMS}, values);
         reader.addArray(LON, new String[] {"line", "elem"}, new int[] {LINES, ELEMS}, lons);
@@ -153,6 +171,21 @@ class MultiDimensionAdapterTest {
         assertArrayEquals(expectedStridedValues(), field.getFloats(false)[0]);
     }
 
+    /**
+     * Int data comes back as floats. McV's {@code makeFlatField} has no int
+     * branch (HYDRA2's has, commented out until its {@code RangeProcessor}
+     * with {@code processRange(int[])} is merged), so there is no field.
+     */
+    @Test
+    @Disabled("Known bug: makeFlatField returns null for int data, so getData fails")
+    void intDataIsReturnedAsFloats() throws Exception {
+        SwathAdapter adapter = new SwathAdapter(reader(int.class), metadata());
+
+        FlatField field = adapter.getData(subset(new double[] {1, 3, 2}, new double[] {0, 6, 3}));
+
+        assertArrayEquals(expectedStridedValues(), field.getFloats(false)[0]);
+    }
+
     @Test
     void rangeIsNamedAfterTheArrayByDefault() throws Exception {
         SwathAdapter adapter = new SwathAdapter(reader(false), metadata());
@@ -209,32 +242,43 @@ class MultiDimensionAdapterTest {
     void subclassMethodsMatchTheInheritedMethodsTheyShadow() {
         List<String> problems = new ArrayList<>();
         for (Class<?> subclass : ADAPTER_SUBCLASSES) {
-            assertTrue(MultiDimensionAdapter.class.isAssignableFrom(subclass), subclass.getName());
-            for (Method method : subclass.getDeclaredMethods()) {
-                if (method.isSynthetic() || Modifier.isPrivate(method.getModifiers())
-                    || Modifier.isStatic(method.getModifiers())) {
-                    continue;
-                }
-                String problem = shadowingProblem(subclass, method);
-                if (problem != null) {
-                    problems.add(problem);
-                }
-            }
+            problems.addAll(shadowingProblems(MultiDimensionAdapter.class, subclass));
         }
         assertEquals(List.of(), problems);
     }
 
     /**
-     * Describes {@code method} if a superclass (up to
-     * {@link MultiDimensionAdapter}) has a method of the same name and
-     * parameter count but none with exactly its parameter types; otherwise
-     * returns {@code null}.
+     * The methods of {@code subclass} that shadow an inherited method without
+     * overriding it (see {@link #subclassMethodsMatchTheInheritedMethodsTheyShadow}),
+     * looking at superclasses up to {@code root}. Also used for
+     * {@link RangeProcessor}'s subclasses.
      */
-    private static String shadowingProblem(Class<?> subclass, Method method) {
+    static List<String> shadowingProblems(Class<?> root, Class<?> subclass) {
+        assertTrue(root.isAssignableFrom(subclass), subclass.getName());
+        List<String> problems = new ArrayList<>();
+        for (Method method : subclass.getDeclaredMethods()) {
+            if (method.isSynthetic() || Modifier.isPrivate(method.getModifiers())
+                || Modifier.isStatic(method.getModifiers())) {
+                continue;
+            }
+            String problem = shadowingProblem(root, subclass, method);
+            if (problem != null) {
+                problems.add(problem);
+            }
+        }
+        return problems;
+    }
+
+    /**
+     * Describes {@code method} if a superclass (up to {@code root}) has a
+     * method of the same name and parameter count but none with exactly its
+     * parameter types; otherwise returns {@code null}.
+     */
+    private static String shadowingProblem(Class<?> root, Class<?> subclass, Method method) {
         boolean sameNameAndCount = false;
         boolean exactMatch = false;
         Class<?> ancestor = subclass.getSuperclass();
-        while (ancestor != null && MultiDimensionAdapter.class.isAssignableFrom(ancestor)) {
+        while (ancestor != null && root.isAssignableFrom(ancestor)) {
             for (Method inherited : ancestor.getDeclaredMethods()) {
                 if (Modifier.isPrivate(inherited.getModifiers()) || Modifier.isStatic(inherited.getModifiers())) {
                     continue;

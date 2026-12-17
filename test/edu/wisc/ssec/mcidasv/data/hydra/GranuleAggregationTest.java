@@ -291,7 +291,7 @@ class GranuleAggregationTest {
     @Test
     void eachGranuleUsesItsOwnRangeProcessor() throws Exception {
         aggregation = aggregate(new int[] {5, 5, 5}, NO_FILL, false);
-        Map<String, Object> metadata = new HashMap<>();
+        HashMap<String, Object> metadata = new HashMap<>();
         metadata.put(SwathAdapter.array_name, "marked");
         metadata.put("scale_name", "scale_factor");
         metadata.put("offset_name", "add_offset");
@@ -325,7 +325,7 @@ class GranuleAggregationTest {
     @Test
     void readThatSkipsAGranuleUsesTheRangeProcessorOfEachGranuleRead() throws Exception {
         aggregation = aggregate(new int[] {5, 5, 5}, NO_FILL, false);
-        Map<String, Object> metadata = new HashMap<>();
+        HashMap<String, Object> metadata = new HashMap<>();
         metadata.put(SwathAdapter.array_name, "marked");
         metadata.put("scale_name", "scale_factor");
         metadata.put("offset_name", "add_offset");
