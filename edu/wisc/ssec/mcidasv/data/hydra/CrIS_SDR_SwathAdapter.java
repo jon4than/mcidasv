@@ -30,10 +30,16 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import java.util.HashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import visad.FlatField;
 import visad.Set;
 
 public class CrIS_SDR_SwathAdapter extends SwathAdapter {
+    // McIDAS-V [3158]: SLF4J logging ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(CrIS_SDR_SwathAdapter.class);
+
     int apod_offset = 2;
 
 
@@ -45,7 +51,9 @@ public class CrIS_SDR_SwathAdapter extends SwathAdapter {
             setRangeProcessor(crisRngProcessor);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: SLF4J logging ([2782])
+            //e.printStackTrace();
+            logger.error("Could not create the CrIS range processor", e);
         }
     }
 
@@ -58,6 +66,10 @@ public class CrIS_SDR_SwathAdapter extends SwathAdapter {
     }
 
     public FlatField getData(Object subset) throws Exception {
+
+        // McIDAS-V [3158]: a subset that ends inside its first FOR (a line or
+        // pixel range such as [0, 1]) would round down to nothing below
+        subset = atLeastOneFor((HashMap) subset);
 
         HashMap new_subset = (HashMap) ((HashMap) subset).clone();
         new_subset.putAll((HashMap) subset);
@@ -99,8 +111,41 @@ public class CrIS_SDR_SwathAdapter extends SwathAdapter {
 
         FlatField swath = makeFlatField(domainSet, new_subset);
 
-        return swath;
+        // McIDAS-V [3158] start: return the swath regridded to a map grid, as
+        // McV's version did. McV's displays, data choices and Jython take
+        // what getData returns; HYDRA2 regrids in its viewers instead.
+        //return swath;
+        FlatField grid = CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
+        return grid;
+        // McIDAS-V [3158] end
     }
+
+    // McIDAS-V [3158] start: keep at least the FOR that holds the start
+    /**
+     * A copy of {@code subset} whose line and pixel ranges each end no
+     * earlier than the last line or pixel of the FOR holding their start.
+     * {@code getData} rounds ranges to whole FORs (3 lines and 3 pixels), and
+     * without this a range ending inside its first FOR rounds to an end
+     * before its start.
+     */
+    static HashMap atLeastOneFor(HashMap subset) {
+        HashMap adjusted = new HashMap(subset);
+        String[] names = {SwathAdapter.track_name, SwathAdapter.xtrack_name};
+        for (String name : names) {
+            double[] coords = (double[]) subset.get(name);
+            if (coords == null) {
+                continue;
+            }
+            // first and last line (or pixel) of the FOR holding the start
+            double forStart = 3.0 * Math.floor(coords[0] / 3);
+            double forEnd = forStart + 2;
+            if (coords[1] < forEnd) {
+                adjusted.put(name, new double[]{coords[0], forEnd, coords[2]});
+            }
+        }
+        return adjusted;
+    }
+    // McIDAS-V [3158] end
 
     public FlatField makeConvolvedRadiances(HashMap subset, float[] wghts) throws Exception {
         HashMap new_subset = (HashMap) ((HashMap) subset).clone();

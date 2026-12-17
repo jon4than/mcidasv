@@ -31,6 +31,9 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 import java.rmi.RemoteException;
 import java.util.HashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import visad.FlatField;
 import visad.Gridded2DSet;
 import visad.RealTuple;
@@ -38,6 +41,8 @@ import visad.RealTupleType;
 import visad.VisADException;
 
 public class CrIS_SDR_MultiSpectralData extends MultiSpectralData {
+    // McIDAS-V [3158]: SLF4J logging ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(CrIS_SDR_MultiSpectralData.class);
 
     SwathNavigation swathNav = null;
     SwathAdapter swathAdapter = null;
@@ -57,7 +62,9 @@ public class CrIS_SDR_MultiSpectralData extends MultiSpectralData {
             System.arraycopy(tmp[1], 0, lats, 0, lats.length);
             lonlat = new float[][]{lons, lats};
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: SLF4J logging ([2782])
+            //e.printStackTrace();
+            logger.error("Could not read the CrIS geolocation", e);
         }
 
         double[] coord = (double[]) spectrumSelect.get(SpectrumAdapter.channelIndex_name);
@@ -92,10 +99,39 @@ public class CrIS_SDR_MultiSpectralData extends MultiSpectralData {
         // Analyze the hashmap: only a spectrum at a single FOV is allowed
         double[] x_extent = ((double[]) subset.get(SpectrumAdapter.x_dim_name));
         double[] y_extent = ((double[]) subset.get(SpectrumAdapter.y_dim_name));
-        if ((x_extent[0] != x_extent[1]) && (y_extent[0] != y_extent[1]) && (x_extent[2] != 1.0) && (y_extent[2] != 1.0)) {
-            throw new Exception("Can only ask for a spectrum of a single FOV. Stride must be 1");
+        // McIDAS-V [3158] start: reject anything but a single FOV (HYDRA2's
+        // test used && and let almost any subset through), and read the FOV
+        // asked for: getSpectrum(int[]) always reads scan 0, FOR 0, FOV 0.
+        // x and y are swath coordinates, as in MultiSpectralData and getData:
+        // 3 pixels per FOR and 3 lines per scan, FOV k at line
+        // ifov_order[k][0] and pixel ifov_order[k][1] of its FOR's block.
+        //if ((x_extent[0] != x_extent[1]) && (y_extent[0] != y_extent[1]) && (x_extent[2] != 1.0) && (y_extent[2] != 1.0)) {
+        //    throw new Exception("Can only ask for a spectrum of a single FOV. Stride must be 1");
+        //}
+        //return getSpectrum(new int[]{(int) x_extent[0], (int) y_extent[0]});
+        boolean singlePixel = (x_extent[0] == x_extent[1]) && (y_extent[0] == y_extent[1]);
+        if (!singlePixel) {
+            throw new Exception("Can only ask for a spectrum of a single FOV");
         }
-        return getSpectrum(new int[]{(int) x_extent[0], (int) y_extent[0]});
+        int pixel = (int) x_extent[0];
+        int line = (int) y_extent[0];
+        int scan = line / 3;
+        int forIndex = pixel / 3;
+        int fov = -1;
+        for (int k = 0; k < 9; k++) {
+            int[] place = CrIS_SDR_Utility.ifov_order[k];
+            if (place[0] == line % 3 && place[1] == pixel % 3) {
+                fov = k;
+            }
+        }
+
+        spectrumSelect.put(SpectrumAdapter.x_dim_name, new double[]{forIndex, forIndex, 1.0});
+        spectrumSelect.put(SpectrumAdapter.y_dim_name, new double[]{scan, scan, 1.0});
+        spectrumSelect.put(SpectrumAdapter.FOVindex_name, new double[]{fov, fov, 1.0});
+
+        FlatField spectrum = spectrumAdapter.getData(spectrumSelect);
+        return convertSpectrum(spectrum, paramName);
+        // McIDAS-V [3158] end
     }
 
     public FlatField getSpectrum(MultiDimensionSubset subset) throws Exception, VisADException, RemoteException {

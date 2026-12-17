@@ -28,8 +28,19 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import edu.wisc.ssec.hydra.data.MultiSpectralDataSource;
-import visad.*;
+// McIDAS-V [3158] start: McV's MultiSpectralDataSource (same package) has
+// the getSwathProjection and makeGrid that HYDRA2's UI-layer one has; and
+// explicit imports instead of visad.*
+//import edu.wisc.ssec.hydra.data.MultiSpectralDataSource;
+//import visad.*;
+import visad.FlatField;
+import visad.FunctionType;
+import visad.Gridded2DSet;
+import visad.Linear1DSet;
+import visad.Linear2DSet;
+import visad.RealTupleType;
+import visad.RealType;
+// McIDAS-V [3158] end
 
 public class CrIS_FSR_SDR_Utility {
 
@@ -178,6 +189,12 @@ public class CrIS_FSR_SDR_Utility {
 
         grid = new Linear2DSet(grid.getType(), first0, last0, len0, first1, last1, len1);
 
-        return ReprojectSwath.swathToGrid(grid, swath, 0);
+        // McIDAS-V [3158] start: bilinear, as McV's CrIS images always were. 0
+        // is nearest neighbor in HYDRA2's ReprojectSwath but bilinear in McV's
+        // (McV's mode numbers are kept); nearest neighbor puts some values up
+        // to 2 FOVs from where they were observed (CrIS_SDR_MultiSpectralDataTest)
+        //return ReprojectSwath.swathToGrid(grid, swath, 0);
+        return ReprojectSwath.swathToGrid(grid, swath, ReprojectSwath.BILINEAR_VISAD);
+        // McIDAS-V [3158] end
     }
 }

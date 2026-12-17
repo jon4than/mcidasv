@@ -142,6 +142,15 @@ public class SuomiNPPDataSource extends HydraDataSource {
     // for now, we are only handling CrIS variables that match this filter and SCAN dimensions
     private String crisFilter = "ES_Real";
 
+    /** Path component of CrIS full spectral resolution radiances. */
+    private static final String CRIS_FSR_PRODUCT = "CrIS-FS-SDR";
+
+    /**
+     * CrIS wavenumber shown first: likely to give a decent picture (an
+     * atmospheric window in the LW band).
+     */
+    private static final float CRIS_PREVIEW_WAVENUMBER = 902.25f;
+
     private Map<String, double[]> defaultSubset;
     public TrackAdapter track_adapter;
 
@@ -1590,13 +1599,21 @@ public class SuomiNPPDataSource extends HydraDataSource {
                 } 
                 if (instrumentName.getStringValue().equals("CrIS")) {
                 	if (pStr.contains(crisFilter)) {
-	            		adapters[pIdx] = new CrIS_SDR_SwathAdapter(nppAggReader, swathTable);
+	            		// geolocation is in the same aggregation as the radiances
+	            		adapters[pIdx] = new CrIS_SDR_SwathAdapter(nppAggReader, swathTable, nppAggReader);
 	            		adapterCreated = true;
-	            		CrIS_SDR_Spectrum csa = new CrIS_SDR_Spectrum(nppAggReader, spectTable);
+	            		// Full spectral resolution files have more MW and SW
+	            		// channels, at 0.625 cm-1 like LW [3158]
+	            		SpectrumAdapter csa = null;
+	            		if (pStr.contains(CRIS_FSR_PRODUCT)) {
+	            			csa = new CrIS_FSR_SDR_Spectrum(nppAggReader, spectTable);
+	            		} else {
+	            			csa = new CrIS_SDR_Spectrum(nppAggReader, spectTable);
+	            		}
 	                    DataCategory.createCategory("MultiSpectral");
 	                    categories = DataCategory.parseCategories("MultiSpectral;MultiSpectral;IMAGE");
 	                	MultiSpectralData msd = new CrIS_SDR_MultiSpectralData((CrIS_SDR_SwathAdapter) adapters[pIdx], csa); 
-	                    msd.setInitialWavenumber(csa.getInitialWavenumber());
+	                    msd.setInitialWavenumber(CRIS_PREVIEW_WAVENUMBER);
 	                    msd_CrIS.add(msd);
                 	}
                 }
@@ -1668,7 +1685,7 @@ public class SuomiNPPDataSource extends HydraDataSource {
     	if (msd_CrIS.size() > 0) {
     		try {
     			MultiSpectralAggr aggr = new MultiSpectralAggr(msd_CrIS.toArray(new MultiSpectralData[msd_CrIS.size()]));
-    			aggr.setInitialWavenumber(902.25f);
+    			aggr.setInitialWavenumber(CRIS_PREVIEW_WAVENUMBER);
     			multiSpectralData.add(aggr);
     			defaultSubset = ((MultiSpectralData) msd_CrIS.get(0)).getDefaultSubset();
     		} catch (Exception e) {
@@ -2057,7 +2074,25 @@ public class SuomiNPPDataSource extends HydraDataSource {
             if (subset != null) {
                 // TJJ Feb 2021 - For derived products, we want to use the same subset for all
                 // contributing bands
-                data = adapter.getData(subset);
+                // CrIS: read through the spectral data, which finds the band
+                // that holds the channel (the subset's channel index counts
+                // across all bands, while adapters[aIdx] is only the LW
+                // band's) and skips the guard channels at each end of a band
+                // [3158]. Radiances, as read, not brightness temperatures.
+                MultiSpectralData crisData = null;
+                if (instrumentName.getStringValue().equals("CrIS")) {
+                    crisData = getMultiSpectralData(dataChoice);
+                }
+                if (crisData != null) {
+                    Map<?, ?> selectionProps = null;
+                    if (dataSelection != null) {
+                        selectionProps = dataSelection.getProperties();
+                    }
+                    int channelIndex = crisChannelIndex(crisData, selectionProps, subset);
+                    data = crisData.getImage(channelIndex, new HashMap<>(subset), "Radiance");
+                } else {
+                    data = adapter.getData(subset);
+                }
                 data = applyProperties(data, requestProperties, subset, aIdx);
             }
         } catch (Exception e) {
@@ -2075,6 +2110,39 @@ public class SuomiNPPDataSource extends HydraDataSource {
         }
         //////////////////////////////////////////////////////////////////
         return data;
+    }
+
+    /**
+     * The CrIS channel to read, as an index into {@code crisData}'s spectrum.
+     * Taken from the wavenumber the display saved in the data selection
+     * ({@link Constants#PROP_CHAN}) when there is one, since a saved channel
+     * index depends on how the bands' channels were counted: before [3158]
+     * the 2 guard channels at each end of a band were counted too, so indexes
+     * in older bundles point up to 10 channels away, or past the end.
+     * Otherwise the subset's channel index.
+     *
+     * @param crisData The CrIS bands' spectral data.
+     * @param selectionProps The data selection's properties; may be {@code null}.
+     * @param subset The subset to read, with a channel index.
+     *
+     * @return Index of the channel in {@code crisData}'s spectrum.
+     *
+     * @throws Exception if the wavenumber can't be looked up.
+     */
+    static int crisChannelIndex(MultiSpectralData crisData, Map<?, ?> selectionProps,
+                                Map<String, double[]> subset) throws Exception {
+        Object wavenumber = null;
+        if (selectionProps != null) {
+            wavenumber = selectionProps.get(Constants.PROP_CHAN);
+        }
+        int channelIndex;
+        if (wavenumber instanceof Number) {
+            float savedWavenumber = ((Number) wavenumber).floatValue();
+            channelIndex = crisData.getChannelIndexFromWavenumber(savedWavenumber);
+        } else {
+            channelIndex = (int) subset.get(SpectrumAdapter.channelIndex_name)[0];
+        }
+        return channelIndex;
     }
 
     protected Data applyProperties(Data data, Hashtable requestProperties, Map<String, double[]> subset, int adapterIndex)
