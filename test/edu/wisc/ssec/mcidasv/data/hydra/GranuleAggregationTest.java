@@ -200,6 +200,23 @@ class GranuleAggregationTest {
     }
 
     @Test
+    void readPastTheLinesLeftAfterCuttingReturnsTheLinesThatExist() throws Exception {
+        // 12 lines before cutting, 10 after; a caller can still ask for 12,
+        // as the chooser does when it counted lines before the cut
+        int[] lengths = {6, 6};
+        int[][] fill = {{2, 3}, {}};
+        aggregation = aggregate(lengths, fill, true);
+
+        int[] keptLines = {0, 1, 4, 5, 6, 7, 8, 9, 10, 11};
+        assertArrayEquals(expectedValues(keptLines, 0, X, 1), readAll(aggregation, 12));
+
+        // every other line: lines 0, 2, 4, 6 and 8 of the 10 exist, 10 doesn't
+        int[] everyOther = {0, 4, 6, 8, 10};
+        float[] values = aggregation.getFloatArray("data", new int[] {0, 0}, new int[] {6, X}, new int[] {2, 1});
+        assertArrayEquals(expectedValues(everyOther, 0, X, 1), values);
+    }
+
+    @Test
     void fillScansAreKeptWhenTheGranulesAreNotVIIRS() throws Exception {
         int[] lengths = {6, 6};
         int[][] fill = {{2, 3}, {}};

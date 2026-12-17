@@ -696,7 +696,19 @@ public class GranuleAggregation implements MultiDimensionReader {
         for (int k = 0; k < vGranuleLengths.length; k++) {
             aggrGran.add(new Granule(vGranuleLengths[k]));
         }
-        ArrayList<SegmentRange> ranges = aggrGran.getGranulesRanges(start[vInTrackIndex], count[vInTrackIndex], stride[vInTrackIndex]);
+        // McIDAS-V [3158] start: read only the lines that exist. A caller can
+        // ask for more when VIIRS fill scans were cut after it counted the
+        // lines (3072 asked for, 3056 left); HYDRA2's Granule then runs past
+        // the last granule.
+        //ArrayList<SegmentRange> ranges = aggrGran.getGranulesRanges(start[vInTrackIndex], count[vInTrackIndex], stride[vInTrackIndex]);
+        int inTrackCount = count[vInTrackIndex];
+        int linesThatFit = (aggrGran.trackLen - 1 - start[vInTrackIndex]) / stride[vInTrackIndex] + 1;
+        if (inTrackCount > linesThatFit) {
+            logger.debug("readArray: " + inTrackCount + " lines asked for, " + linesThatFit + " exist");
+            inTrackCount = linesThatFit;
+        }
+        ArrayList<SegmentRange> ranges = aggrGran.getGranulesRanges(start[vInTrackIndex], inTrackCount, stride[vInTrackIndex]);
+        // McIDAS-V [3158] end
         int granuleSpan = ranges.size();
         loGranuleId = ranges.get(0).granIdx;
         hiGranuleId = ranges.get(granuleSpan - 1).granIdx;
