@@ -25,54 +25,50 @@
  * You should have received a copy of the GNU Lesser Public License
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
+
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import java.util.Map;
+import visad.FlatField;
+
+import java.util.HashMap;
 
 /**
  *
- * 
  */
 public class ReflSolzenCorr extends RangeProcessor {
-   
-   private static final Logger logger =
-       LoggerFactory.getLogger(ReflSolzenCorr.class);
-   
-   ArrayAdapter solzenAdapter;
-   
-   
-   public ReflSolzenCorr(NetCDFFile reader, Map<String, Object> metadata, ArrayAdapter solzenAdapter) throws Exception {
-      super(reader, metadata);
-      this.solzenAdapter = solzenAdapter;
-   }
-   
-   public ReflSolzenCorr(NetCDFFile reader, Map<String, Object> metadata) throws Exception {
-      super(reader, metadata);
-   }
-   
-   /**
-    * super returns uncorrected reflectance.
-    * 
-    */
-   public float[] processRange(short[] values, Map<String, double[]> subset) {
-      float[] refls = super.processRange(values, subset);
-      float[] solzen = null;
-      
-      try {
-         solzen = solzenAdapter.getData(subset).getFloats()[0];
-      } catch (Exception e) {
-         logger.error("problem getting data", e);
-      }
-      for (int k=0; k<refls.length; k++) {
-         float refl = refls[k];
-         float solz = solzen[k];
-         if (solz < 88f) {
-            refls[k] = refl/((float)Math.cos((Math.PI/180.0)*solz));
-         }
-      }
-      
-      return refls;
-   }
+
+    ArrayAdapter solzenAdapter;
+
+
+    public ReflSolzenCorr(MultiDimensionReader reader, HashMap metadata, ArrayAdapter solzenAdapter) throws Exception {
+        super(reader, metadata);
+        this.solzenAdapter = solzenAdapter;
+    }
+
+    public ReflSolzenCorr(MultiDimensionReader reader, HashMap metadata) throws Exception {
+        super(reader, metadata);
+    }
+
+    /**
+     * super returns uncorrected reflectance.
+     */
+    public float[] processRange(short[] values, HashMap subset) {
+        float[] refls = super.processRange(values, subset);
+        float[] solzen = null;
+
+        try {
+            solzen = ((FlatField) solzenAdapter.getData(subset)).getFloats()[0];
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        for (int k = 0; k < refls.length; k++) {
+            float refl = refls[k];
+            float solz = solzen[k];
+            if (solz < 89.0f) {
+                refls[k] = refl / ((float) Math.cos((Math.PI / 180.0) * solz));
+            }
+        }
+
+        return refls;
+    }
 }

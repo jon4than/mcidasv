@@ -25,54 +25,47 @@
  * You should have received a copy of the GNU Lesser Public License
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
+
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import java.util.Map;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.HashMap;
 
 /**
  *
- * 
  */
 public class RadianceToBTbyLUT extends RangeProcessor {
-   
-   private static final Logger logger =
-       LoggerFactory.getLogger(RadianceToBTbyLUT.class);
-   
-   LUTtransform lutCal;
-   
-   
-   public RadianceToBTbyLUT(NetCDFFile reader, Map<String, Object> metadata, String radLUTname, String btLUTname) throws Exception {
-      super(reader, metadata);
-      
-      int numLUTvals = (reader.getDimensionLengths(radLUTname))[0];
-      float[] radLUT = reader.getFloatArray(radLUTname, new int[] {0}, new int[] {numLUTvals}, new int[] {1});
-      float[] btLUT = reader.getFloatArray(btLUTname, new int[] {0}, new int[] {numLUTvals}, new int[] {1});
-      
-      lutCal = new LUTtransform(radLUT, btLUT);
-   }
-   
-   public RadianceToBTbyLUT(NetCDFFile reader, Map<String, Object> metadata) throws Exception {
-      super(reader, metadata);
-   }
-   
-   /**
-    * calls super to unscale radiances then converts to BT
-    * 
-    */
-   public float[] processRange(short[] values, Map<String, double[]> subset) {
-      float[] radiances = super.processRange(values, subset);
-      
-      float[] brightnessTemps = null;
-      
-      try {
-         brightnessTemps = lutCal.radianceToBrightnessTemp(radiances);
-      } catch (Exception e) {
-         logger.error("Problem processing range", e);
-      }
-      
-      return brightnessTemps;
-   }
+
+    LUTtransform lutCal;
+
+
+    public RadianceToBTbyLUT(NetCDFFile reader, HashMap metadata, String radLUTname, String btLUTname) throws Exception {
+        super(reader, metadata);
+
+        int numLUTvals = (reader.getDimensionLengths(radLUTname))[0];
+        float[] radLUT = reader.getFloatArray(radLUTname, new int[]{0}, new int[]{numLUTvals}, new int[]{1});
+        float[] btLUT = reader.getFloatArray(btLUTname, new int[]{0}, new int[]{numLUTvals}, new int[]{1});
+
+        lutCal = new LUTtransform(radLUT, btLUT);
+    }
+
+    public RadianceToBTbyLUT(NetCDFFile reader, HashMap metadata) throws Exception {
+        super(reader, metadata);
+    }
+
+    /**
+     * calls super to unscale radiances then converts to BT
+     */
+    public float[] processRange(short[] values, HashMap subset) {
+        float[] radiances = super.processRange(values, subset);
+
+        float[] brightnessTemps = null;
+
+        try {
+            brightnessTemps = lutCal.radianceToBrightnessTemp(radiances);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return brightnessTemps;
+    }
 }

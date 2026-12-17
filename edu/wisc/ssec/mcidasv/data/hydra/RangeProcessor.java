@@ -28,45 +28,48 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import java.util.Arrays;
-import java.util.Map;
-import java.util.Objects;
+import java.util.HashMap;
+import java.util.StringTokenizer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import edu.wisc.ssec.mcidasv.data.QualityFlag;
 import visad.util.Util;
 
 public class RangeProcessor {
 
-    private static final Logger logger =
-        LoggerFactory.getLogger(RangeProcessor.class);
+    private static final Logger logger = LoggerFactory.getLogger(RangeProcessor.class);
 
-    static RangeProcessor createRangeProcessor(MultiDimensionReader reader,
-            Map<String, Object> metadata) throws Exception {
+    public static RangeProcessor createRangeProcessor(MultiDimensionReader reader, HashMap metadata) throws Exception {
         if (reader instanceof GranuleAggregation) {
-            return new AggregationRangeProcessor((GranuleAggregation) reader, metadata);
+            AggregationRangeProcessor aggrRngProcessor = new AggregationRangeProcessor((GranuleAggregation) reader, metadata);
+            ((GranuleAggregation) reader).addPreProcessor((String) metadata.get(SwathAdapter.array_name), aggrRngProcessor);
+            return aggrRngProcessor;
         }
 
-        if (metadata.get("scale_name") == null) {
-            String product_name = (String) metadata.get(SwathAdapter.product_name);
-            if (Objects.equals(product_name, "IASI_L1C_xxx")) {
-                return new IASI_RangeProcessor();
-            }
-            return null;
-        } else {
-            String product_name = (String) metadata.get(ProfileAlongTrack.product_name);
-            if (Objects.equals(product_name, "2B-GEOPROF")) {
-                return new CloudSat_2B_GEOPROF_RangeProcessor(reader, metadata);
-            } else {
-                return new RangeProcessor(reader, metadata);
-            }
+        String product_name = (String) metadata.get(MultiDimensionAdapter.product_name);
+        if (product_name == null) {
+            return new RangeProcessor(reader, metadata);
         }
+
+        switch (product_name) {
+            case "IASI_L1C_xxx":
+                return new IASI_RangeProcessor();
+            case "IASI_L1C_ncdf":
+                return new IASI_NCDF_RangeProcessor(reader, metadata);
+//					case "IASI_L1C_AAPP":
+//						return new IASI_L1C_AAPP_RangeProcessor(new RangeProcessor(reader, metadata));
+            case "GEOPROF":
+                return new CloudSat_2B_GEOPROF_RangeProcessor(reader, metadata);
+            case "ModisCloudMask":
+                return new MODIS_CloudMask();
+        }
+
+        return new RangeProcessor(reader, metadata);
     }
 
     MultiDimensionReader reader;
-    Map<String, Object> metadata;
+    HashMap metadata;
 
     float[] scale = null;
     float[] offset = null;
@@ -78,6 +81,7 @@ public class RangeProcessor {
     boolean unpack = false;
     boolean unsigned = false;
     boolean rangeCheckBeforeScaling = true;
+    boolean divideByScale = false;
 
     int scaleOffsetLen = 1;
 
@@ -91,25 +95,83 @@ public class RangeProcessor {
     public RangeProcessor() {
     }
 
-    public RangeProcessor(float scale, float offset, float valid_low, float valid_high,
-            float missing) {
-        this.scale = new float[] { scale };
-        this.offset = new float[] { offset };
-        this.missing = new double[] { missing };
+    public RangeProcessor(float scale, float offset, float valid_low, float valid_high, float missing) {
+        this.scale = new float[]{scale};
+        this.offset = new float[]{offset};
         this.valid_low = valid_low;
         this.valid_high = valid_high;
+        this.missing = new double[]{missing};
     }
 
-    public RangeProcessor(MultiDimensionReader reader, Map<String, Object> metadata,
-            String multiScaleDimName) throws Exception {
+    public RangeProcessor(MultiDimensionReader reader, HashMap metadata, double[] missing) {
+        this.reader = reader;
+        this.metadata = metadata;
+
+        getFlags();
+
+        try {
+            getScaleOffset();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        this.missing = java.util.Arrays.copyOf(missing, missing.length);
+        if (unsigned) {
+            for (int i = 0; i < this.missing.length; i++) {
+                this.missing[i] = (double) Util.unsignedShortToInt((short) missing[i]);
+            }
+        }
+    }
+
+    public RangeProcessor(MultiDimensionReader reader, HashMap metadata, float scale, float offset, float valid_low, float valid_high, double[] missing) {
+        this.reader = reader;
+        this.metadata = metadata;
+
+        getFlags();
+
+        this.scale = new float[]{scale};
+        if (divideByScale) {
+            this.scale[0] = 1f / this.scale[0];
+        }
+        scaleOffsetLen = 1;
+
+        this.offset = new float[]{offset};
+
+        this.missing = java.util.Arrays.copyOf(missing, missing.length);
+        if (unsigned) {
+            for (int i = 0; i < this.missing.length; i++) {
+                this.missing[i] = (double) Util.unsignedShortToInt((short) missing[i]);
+            }
+        }
+
+        if (!Float.isNaN(valid_low) && !Float.isNaN(valid_high)) {
+            this.valid_low = valid_low;
+            this.valid_high = valid_high;
+        }
+
+        if (rangeCheckBeforeScaling) {
+            if (unsigned) {
+                if (this.valid_low != -Double.MAX_VALUE) {
+                    this.valid_low = (double) Util.unsignedShortToInt((short) valid_low);
+                }
+                if (this.valid_high != Double.MAX_VALUE) {
+                    this.valid_high = (double) Util.unsignedShortToInt((short) valid_high);
+                }
+            }
+        }
+    }
+
+
+    public RangeProcessor(MultiDimensionReader reader, HashMap metadata, String multiScaleDimName) throws Exception {
         this(reader, metadata);
         this.multiScaleDimName = multiScaleDimName;
     }
 
-    public RangeProcessor(MultiDimensionReader reader, Map<String, Object> metadata)
-            throws Exception {
+    public RangeProcessor(MultiDimensionReader reader, HashMap metadata) throws Exception {
         this.reader = reader;
         this.metadata = metadata;
+
+        String array_name = (String) metadata.get("array_name");
 
         if (metadata.get("unpack") != null) {
             unpack = true;
@@ -119,17 +181,32 @@ public class RangeProcessor {
             unsigned = true;
         }
 
+        if (metadata.get("divideByScale") != null) {
+            divideByScale = true;
+        }
+
         if (metadata.get("range_check_after_scaling") != null) {
             String s = (String) metadata.get("range_check_after_scaling");
             logger.debug("range_check_after_scaling: " + s);
             rangeCheckBeforeScaling = false;
         }
 
-        String array_name = (String) metadata.get("array_name");
 
-        scale = getAttributeAsFloatArray(array_name, (String) metadata.get("scale_name"));
+        String metaStr = (String) metadata.get("scale_name");
+        if (metaStr == null) {
+            metaStr = "scale_factor";
+        }
+        scale = getAttributeAsFloatArray(array_name, metaStr);
 
-        offset = getAttributeAsFloatArray(array_name, (String) metadata.get("offset_name"));
+        if (divideByScale && scale != null) {
+            for (int k = 0; k < scale.length; k++) scale[k] = 1f / scale[k];
+        }
+
+        metaStr = (String) metadata.get("offset_name");
+        if (metaStr == null) {
+            metaStr = "add_offset";
+        }
+        offset = getAttributeAsFloatArray(array_name, metaStr);
 
         if (scale != null) {
             scaleOffsetLen = scale.length;
@@ -140,12 +217,16 @@ public class RangeProcessor {
                 }
             } else {
                 offset = new float[scaleOffsetLen];
-                Arrays.fill(offset, 0f);
+                for (int i = 0; i < offset.length; i++) offset[i] = 0f;
             }
 
         }
 
-        missing = getAttributeAsDoubleArray(array_name, (String) metadata.get("fill_value_name"));
+        metaStr = (String) metadata.get("fill_value_name");
+        if (metaStr == null) {
+            metaStr = "_FillValue"; // Convention name
+        }
+        missing = getAttributeAsDoubleArray(array_name, metaStr);
 
         // if we are working with unsigned data, need to convert missing vals to unsigned too
         if (unsigned) {
@@ -156,7 +237,7 @@ public class RangeProcessor {
             }
         }
 
-        String metaStr = (String) metadata.get("valid_range");
+        metaStr = (String) metadata.get("valid_range");
         // attr name not supplied, so try the convention default
         if (metaStr == null) {
             metaStr = "valid_range";
@@ -164,9 +245,10 @@ public class RangeProcessor {
 
         valid_range = getAttributeAsDoubleArray(array_name, metaStr);
         if (valid_range != null) {
-
-            valid_low = valid_range[0];
-            valid_high = valid_range[1];
+            if (!(valid_range[0] == valid_range[1])) { // don't allow this. Use default if equal
+                valid_low = valid_range[0];
+                valid_high = valid_range[1];
+            }
 
             if (valid_range[0] > valid_range[1]) {
                 valid_low = valid_range[1];
@@ -174,8 +256,7 @@ public class RangeProcessor {
             }
         } else {
             metaStr = (String) metadata.get("valid_low");
-            if (metaStr == null) { // attr name not supplied, so try the
-                                   // convention default
+            if (metaStr == null) { // attr name not supplied, so try the convention default
                 metaStr = "valid_min";
             }
             double[] dblA = getAttributeAsDoubleArray(array_name, metaStr);
@@ -184,8 +265,7 @@ public class RangeProcessor {
             }
 
             metaStr = (String) metadata.get("valid_high");
-            if (metaStr == null) { // attr name not supplied, so try the
-                                   // convention default
+            if (metaStr == null) { // attr name not supplied, so try the convention default
                 metaStr = "valid_max";
             }
             dblA = getAttributeAsDoubleArray(array_name, metaStr);
@@ -210,40 +290,173 @@ public class RangeProcessor {
         multiScaleDimensionIndex = (str != null) ? Integer.parseInt(str) : 0;
     }
 
-    public float[] getAttributeAsFloatArray(String arrayName, String attrName) throws Exception {
+    void getFlags() {
+        if (metadata.get("unpack") != null) {
+            unpack = true;
+        }
+
+        if (metadata.get("unsigned") != null) {
+            unsigned = true;
+        }
+
+        if (metadata.get("divideByScale") != null) {
+            divideByScale = true;
+        }
+
+        if (metadata.get("range_check_after_scaling") != null) {
+            String s = (String) metadata.get("range_check_after_scaling");
+            logger.debug("range_check_after_scaling: " + s);
+            rangeCheckBeforeScaling = false;
+        }
+
+        String str = (String) metadata.get("multiScaleDimensionIndex");
+        hasMultiDimensionScale = (str != null);
+        multiScaleDimensionIndex = (str != null) ? Integer.parseInt(str) : 0;
+    }
+
+    void getScaleOffset() throws Exception {
+        String array_name = (String) metadata.get("array_name");
+        String metaStr = (String) metadata.get("scale_name");
+        if (metaStr == null) {
+            metaStr = "scale_factor";
+        }
+        scale = getAttributeAsFloatArray(array_name, metaStr);
+
+        if (divideByScale && scale != null) {
+            for (int k = 0; k < scale.length; k++) scale[k] = 1f / scale[k];
+        }
+
+        metaStr = (String) metadata.get("offset_name");
+        if (metaStr == null) {
+            metaStr = "add_offset";
+        }
+        offset = getAttributeAsFloatArray(array_name, metaStr);
+
+        if (scale != null) {
+            scaleOffsetLen = scale.length;
+
+            if (offset != null) {
+                if (scale.length != offset.length) {
+                    throw new Exception("RangeProcessor: scale and offset array lengths must be equal");
+                }
+            } else {
+                offset = new float[scaleOffsetLen];
+                for (int i = 0; i < offset.length; i++) offset[i] = 0f;
+            }
+
+        }
+    }
+
+    void getValidRange(String array_name) throws Exception {
+        String metaStr = (String) metadata.get("valid_range");
+        // attr name not supplied, so try the convention default
+        if (metaStr == null) {
+            metaStr = "valid_range";
+        }
+
+        valid_range = getAttributeAsDoubleArray(array_name, metaStr);
+        if (valid_range != null) {
+
+            valid_low = valid_range[0];
+            valid_high = valid_range[1];
+
+            if (valid_range[0] > valid_range[1]) {
+                valid_low = valid_range[1];
+                valid_high = valid_range[0];
+            }
+        } else {
+            metaStr = (String) metadata.get("valid_low");
+            if (metaStr == null) { // attr name not supplied, so try the convention default
+                metaStr = "valid_min";
+            }
+            double[] dblA = getAttributeAsDoubleArray(array_name, metaStr);
+            if (dblA != null) {
+                valid_low = dblA[0];
+            }
+
+            metaStr = (String) metadata.get("valid_high");
+            if (metaStr == null) { // attr name not supplied, so try the convention default
+                metaStr = "valid_max";
+            }
+            dblA = getAttributeAsDoubleArray(array_name, metaStr);
+            if (dblA != null) {
+                valid_high = dblA[0];
+            }
+        }
+    }
+
+    void getMissing(String array_name) throws Exception {
+        String metaStr = (String) metadata.get("fill_value_name");
+        if (metaStr == null) {
+            metaStr = "_FillValue"; // Convention name
+        }
+        missing = getAttributeAsDoubleArray(array_name, metaStr);
+
+        // if we are working with unsigned data, need to convert missing vals to unsigned too
+        if (unsigned) {
+            if (missing != null) {
+                for (int i = 0; i < missing.length; i++) {
+                    missing[i] = (float) Util.unsignedShortToInt((short) missing[i]);
+                }
+            }
+        }
+    }
+
+    public float[] getAttributeAsFloatArray(String arrayName, String attrName)
+            throws Exception {
+        if (attrName == null) {
+            return null;
+        }
+
         float[] fltArray = null;
-        HDFArray arrayAttr = reader.getArrayAttribute(arrayName, attrName);
+        HDFArray arrayAttr = null;
+        try {
+            arrayAttr = reader.getArrayAttribute(arrayName, attrName);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
         if (arrayAttr != null) {
 
             if (arrayAttr.getType().equals(Float.TYPE)) {
                 float[] attr = (float[]) arrayAttr.getArray();
                 fltArray = new float[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    fltArray[k] = attr[k];
+                for (int k = 0; k < attr.length; k++) fltArray[k] = attr[k];
             } else if (arrayAttr.getType().equals(Short.TYPE)) {
                 short[] attr = (short[]) arrayAttr.getArray();
                 fltArray = new float[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    fltArray[k] = (float) attr[k];
+                for (int k = 0; k < attr.length; k++) fltArray[k] = (float) attr[k];
             } else if (arrayAttr.getType().equals(Integer.TYPE)) {
                 int[] attr = (int[]) arrayAttr.getArray();
                 fltArray = new float[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    fltArray[k] = (float) attr[k];
+                for (int k = 0; k < attr.length; k++) fltArray[k] = (float) attr[k];
             } else if (arrayAttr.getType().equals(Double.TYPE)) {
                 double[] attr = (double[]) arrayAttr.getArray();
                 fltArray = new float[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    fltArray[k] = (float) attr[k];
+                for (int k = 0; k < attr.length; k++) fltArray[k] = (float) attr[k];
+            } else if (arrayAttr.getType().equals(Byte.TYPE)) {
+                byte[] attr = (byte[]) arrayAttr.getArray();
+                fltArray = new float[attr.length];
+                for (int k = 0; k < attr.length; k++) fltArray[k] = (float) attr[k];
+            } else if (arrayAttr.getType().equals(String.class)) {
+                String[] attr = (String[]) arrayAttr.getArray();
+                StringTokenizer stok = new StringTokenizer(attr[0], ", ");
+                int num = stok.countTokens();
+                fltArray = new float[num];
+                for (int k = 0; k < num; k++) {
+                    String str = stok.nextToken();
+                    fltArray[k] = Float.valueOf(str);
+                }
             }
+
 
         }
 
         return fltArray;
     }
 
-    public double[] getAttributeAsDoubleArray(String arrayName, String attrName) throws Exception {
+    public double[] getAttributeAsDoubleArray(String arrayName, String attrName)
+            throws Exception {
         if (attrName == null) {
             return null;
         }
@@ -253,9 +466,7 @@ public class RangeProcessor {
         try {
             arrayAttr = reader.getArrayAttribute(arrayName, attrName);
         } catch (Exception e) {
-            String msg = String.format("Problem getting array attribute. " +
-                "arrayName: '%s', attrName: '%s'", arrayName, attrName);
-            logger.error(msg, e);
+            e.printStackTrace();
         }
 
         if (arrayAttr != null) {
@@ -263,38 +474,32 @@ public class RangeProcessor {
             if (arrayAttr.getType().equals(Float.TYPE)) {
                 float[] attr = (float[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    dblArray[k] = attr[k];
+                for (int k = 0; k < attr.length; k++) dblArray[k] = attr[k];
             } else if (arrayAttr.getType().equals(Short.TYPE)) {
                 short[] attr = (short[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++) {
-                    if (unsigned) {
-                        dblArray[k] = (double) Util.unsignedShortToInt((short) attr[k]);
-                    } else {
-                        dblArray[k] = (double) attr[k];
-                    }
-                }
+                for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
             } else if (arrayAttr.getType().equals(Integer.TYPE)) {
                 int[] attr = (int[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    dblArray[k] = (double) attr[k];
+                for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
             } else if (arrayAttr.getType().equals(Double.TYPE)) {
                 double[] attr = (double[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    dblArray[k] = (double) attr[k];
+                for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
             } else if (arrayAttr.getType().equals(Byte.TYPE)) {
                 byte[] attr = (byte[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    dblArray[k] = (double) attr[k];
+                for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
             } else if (arrayAttr.getType().equals(String.class)) {
                 String[] attr = (String[]) arrayAttr.getArray();
-                dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++)
-                    dblArray[k] = Double.valueOf(attr[0]);
+                StringTokenizer stok = new StringTokenizer(attr[0], ", ");
+                int num = stok.countTokens();
+                dblArray = new double[num];
+                for (int k = 0; k < num; k++) {
+                    String str = stok.nextToken();
+                    dblArray[k] = Double.valueOf(str);
+                }
             }
         }
 
@@ -302,125 +507,27 @@ public class RangeProcessor {
     }
 
     /**
-     * Process a range of data from an array of {@code byte} values where bytes
-     * are packed bit or multi-bit fields of quality flags. Based on info in a
-     * {@link QualityFlag} object passed in, we extract and return values for
-     * that flag.
-     * 
-     * @param values
-     *            Input byte values. Cannot be {@code null}.
-     * @param subset
-     *            Optional subset.
-     * @param qf
-     *            Quality flag.
+     * Process a range of data from a byte array
      *
-     * @return Processed range.
+     * @param values
+     * @param subset
+     * @return
      */
 
-    public float[] processRangeQualityFlag(int[] values, Map<String, double[]> subset, QualityFlag qf) {
-
-        if (subset != null) {
-            if (subset.get(multiScaleDimName) != null) {
-                soIndex = (int) (subset.get(multiScaleDimName))[0];
-            }
-        }
-
-        float[] newValues = new float[values.length];
-
-        float val = 0f;
-        int bitOffset = qf.getBitOffset();
-        int divisor = -1;
-
-        // map bit offset to a divisor
-        switch (bitOffset) {
-            case 1:
-                divisor = 2;
-                break;
-            case 2:
-                divisor = 4;
-                break;
-            case 3:
-                divisor = 8;
-                break;
-            case 4:
-                divisor = 16;
-                break;
-            case 5:
-                divisor = 32;
-                break;
-            case 6:
-                divisor = 64;
-                break;
-            case 7:
-                divisor = 128;
-                break;
-            default:
-                divisor = 1;
-                break;
-        }
-
-        // now map bit width to a mask
-        int numBits = qf.getNumBits();
-        int mask = -1;
-        switch (numBits) {
-            case 1:
-                mask = (int) 0x00000001;
-                break;
-            case 2:
-                mask = (int) 0x00000003;
-                break;
-            case 3:
-                mask = (int) 0x00000007;
-                break;
-            case 4:
-                mask = (int) 0x0000000F;
-                break;
-            case 5:
-                mask = (int) 0x0000001F;
-                break;
-            case 6:
-                mask = (int) 0x0000003F;
-                break;
-            case 7:
-                mask = (int) 0x0000007F;
-                break;
-            default:
-                mask = (int) 0x00000000;
-                break;
-        }
-
-        for (int k = 0; k < values.length; k++) {
-            val = (float) ((values[k] / divisor) & mask);
-            newValues[k] = val;
-        }
-
-        return newValues;
-    }
-
-    /**
-     * Process a range of data from an array of {@code byte} values.
-     * 
-     * @param values
-     *            Input {@code byte} values. Cannot be {@code null}.
-     * @param subset
-     *            Optional subset.
-     *
-     * @return Processed range.
-     */
-    
-    public float[] processRange(byte[] values, Map<String, double[]> subset) {
+    public float[] processRange(byte[] values, HashMap subset) {
 
         int multiScaleDimLen = 1;
 
         if (subset != null) {
             if (subset.get(multiScaleDimName) != null) {
-                double[] coords = subset.get(multiScaleDimName);
+                double[] coords = (double[]) subset.get(multiScaleDimName);
                 soIndex = (int) coords[0];
                 multiScaleDimLen = (int) (coords[1] - coords[0] + 1.0);
             }
         }
 
         float[] new_values = new float[values.length];
+
 
         float val = 0f;
         int i = 0;
@@ -471,15 +578,24 @@ public class RangeProcessor {
                         new_values[k] = scale[soIndex + k] * (val - offset[soIndex + k]);
                     }
                 }
-
             } else {
                 new_values[k] = val;
             }
 
             // do valid range check AFTER scaling?
             if (!rangeCheckBeforeScaling) {
+                isMissing = false;
                 if ((new_values[k] < valid_low) || (new_values[k] > valid_high)) {
                     new_values[k] = Float.NaN;
+                    isMissing = true;
+                }
+                if (missing != null && !isMissing) {
+                    for (int mvIdx = 0; mvIdx < missing.length; mvIdx++) {
+                        if (new_values[k] == missing[mvIdx]) {
+                            new_values[k] = Float.NaN;
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -487,29 +603,27 @@ public class RangeProcessor {
     }
 
     /**
-     * Process a range of data from an array of {@code short} values.
-     * 
-     * @param values
-     *            Input {@code short} values. Cannot be {@code null}.
-     * @param subset
-     *            Optional subset.
+     * Process a range of data from a short array
      *
-     * @return Processed range.
+     * @param values
+     * @param subset
+     * @return
      */
-    
-    public float[] processRange(short[] values, Map<String, double[]> subset) {
+
+    public float[] processRange(short[] values, HashMap subset) {
 
         int multiScaleDimLen = 1;
 
         if (subset != null) {
             if (subset.get(multiScaleDimName) != null) {
-                double[] coords = subset.get(multiScaleDimName);
+                double[] coords = (double[]) subset.get(multiScaleDimName);
                 soIndex = (int) coords[0];
                 multiScaleDimLen = (int) (coords[1] - coords[0] + 1.0);
             }
         }
 
         float[] new_values = new float[values.length];
+
 
         float val = 0f;
         int i = 0;
@@ -519,7 +633,7 @@ public class RangeProcessor {
 
             val = (float) values[k];
             if (unsigned) {
-                i = Util.unsignedShortToInt((short)values[k]);
+                i = Util.unsignedShortToInt(values[k]);
                 val = (float) i;
             }
 
@@ -546,7 +660,7 @@ public class RangeProcessor {
                 }
             }
 
-            if (scale != null) {
+            if (scale != null && scale.length > 1) {
                 if (unpack) {
                     if (multiScaleDimLen == 1) {
                         new_values[k] = (scale[soIndex] * val) + offset[soIndex];
@@ -561,14 +675,39 @@ public class RangeProcessor {
                         new_values[k] = scale[soIndex + k] * (val - offset[soIndex + k]);
                     }
                 }
+            } else if (scale != null && scale.length == 1) { // multiChannel dimension, but one scale/offset for all channels
+                if (unpack) {
+                    if (multiScaleDimLen == 1) {
+                        new_values[k] = (scale[0] * val) + offset[0];
+                    } else {
+                        new_values[k] = (scale[0] * val) + offset[0];
+                    }
+                } else {
+                    if (multiScaleDimLen == 1) {
+                        new_values[k] = scale[0] * (val - offset[0]);
+                    } else {
+
+                        new_values[k] = scale[0] * (val - offset[0]);
+                    }
+                }
             } else {
                 new_values[k] = val;
             }
 
             // do valid range check AFTER scaling?
             if (!rangeCheckBeforeScaling) {
+                isMissing = false;
                 if ((new_values[k] < valid_low) || (new_values[k] > valid_high)) {
                     new_values[k] = Float.NaN;
+                    isMissing = true;
+                }
+                if (missing != null && !isMissing) {
+                    for (int mvIdx = 0; mvIdx < missing.length; mvIdx++) {
+                        if (new_values[k] == missing[mvIdx]) {
+                            new_values[k] = Float.NaN;
+                            break;
+                        }
+                    }
                 }
             }
 
@@ -576,20 +715,27 @@ public class RangeProcessor {
         return new_values;
     }
 
-    public float[] processRangeUshorts(int[] values, Map<String, double[]> subset) {
+    /**
+     * Process a range of data from a int array
+     * An extending class should implement this
+     *
+     * @param values
+     * @param subset
+     * @return
+     */
 
+    public float[] processRange(int[] values, HashMap subset) {
         int multiScaleDimLen = 1;
 
         if (subset != null) {
             if (subset.get(multiScaleDimName) != null) {
-                double[] coords = subset.get(multiScaleDimName);
+                double[] coords = (double[]) subset.get(multiScaleDimName);
                 soIndex = (int) coords[0];
                 multiScaleDimLen = (int) (coords[1] - coords[0] + 1.0);
             }
         }
 
         float[] new_values = new float[values.length];
-
         float val = 0f;
         int i = 0;
         boolean isMissing = false;
@@ -597,10 +743,6 @@ public class RangeProcessor {
         for (int k = 0; k < values.length; k++) {
 
             val = (float) values[k];
-            if (unsigned) {
-                i = Util.unsignedShortToInt((short)values[k]);
-                val = (float) i;
-            }
 
             // first, check the (possibly multiple) missing values
             isMissing = false;
@@ -625,7 +767,7 @@ public class RangeProcessor {
                 }
             }
 
-            if (scale != null) {
+            if (scale != null && scale.length > 1) {
                 if (unpack) {
                     if (multiScaleDimLen == 1) {
                         new_values[k] = (scale[soIndex] * val) + offset[soIndex];
@@ -640,6 +782,21 @@ public class RangeProcessor {
                         new_values[k] = scale[soIndex + k] * (val - offset[soIndex + k]);
                     }
                 }
+            } else if (scale != null && scale.length == 1) { // multiScale dimension, but one scale/offset for all channels
+                if (unpack) {
+                    if (multiScaleDimLen == 1) {
+                        new_values[k] = (scale[0] * val) + offset[0];
+                    } else {
+                        new_values[k] = (scale[0] * val) + offset[0];
+                    }
+                } else {
+                    if (multiScaleDimLen == 1) {
+                        new_values[k] = scale[0] * (val - offset[0]);
+                    } else {
+
+                        new_values[k] = scale[0] * (val - offset[0]);
+                    }
+                }
             } else {
                 new_values[k] = val;
             }
@@ -650,22 +807,20 @@ public class RangeProcessor {
                     new_values[k] = Float.NaN;
                 }
             }
+
         }
         return new_values;
     }
 
     /**
-     * Process a range of data from an array of {@code float} values.
-     * 
-     * @param values
-     *            Input {@code float} values. Cannot be {@code null}.
-     * @param subset
-     *            Optional subset.
+     * Process a range of data from a float array
      *
-     * @return Processed array.
+     * @param values
+     * @param subset
+     * @return
      */
-    
-    public float[] processRange(float[] values, Map<String, double[]> subset) {
+
+    public float[] processRange(float[] values, HashMap subset) {
 
         float[] new_values = null;
 
@@ -701,17 +856,14 @@ public class RangeProcessor {
     }
 
     /**
-     * Process a range of data from an array of {@code double} value.
-     * 
-     * @param values
-     *            Input {@code double} values. Cannot be {@code null}.
-     * @param subset
-     *            Optional subset.
+     * Process a range of data from a double array
      *
-     * @return Processed array.
+     * @param values
+     * @param subset
+     * @return
      */
-    
-    public double[] processRange(double[] values, Map<String, double[]> subset) {
+
+    public double[] processRange(double[] values, HashMap subset) {
 
         double[] new_values = null;
 
@@ -765,58 +917,171 @@ public class RangeProcessor {
         this.soIndex = idx;
     }
 
-    /**
-     * Should be generalized. For now works for short to float conversions
-     * 
-     * @param values
-     *            the set of input values to map
-     * @param lut
-     *            the lookup table for direct mapping input to output values
-     * @return output array as primitive floats
-     */
+}
 
-    public Object processRangeApplyLUT(short[] values, float[] lut) {
+class IASI_RangeProcessor extends RangeProcessor {
 
-        float[] newValues = new float[values.length];
-
-        int lutLen = lut.length;
-
-        for (int i = 0; i < values.length; i++) {
-            int tmpVal = values[i];
-            if (tmpVal > 0) {
-                if (tmpVal < lutLen) {
-                    newValues[i] = lut[tmpVal];
-                } else {
-                    newValues[i] = Float.NaN;
-                }
-            } else {
-                newValues[i] = Float.NaN;
-            }
-        }
-
-        return newValues;
+    public IASI_RangeProcessor() throws Exception {
+        super();
     }
 
-    public Object processRangeUshortsApplyLUT(int[] values, float[] lut) {
+    public float[] processRange(short[] values, HashMap subset) {
+        int channelIndex = (int) ((double[]) subset.get(SpectrumAdapter.channelIndex_name))[0];
 
-        float[] newValues = new float[values.length];
+        float[] new_values = IASI_L1C_Utility.getDecodedIASIImage(values, null, channelIndex);
 
-        int lutLen = lut.length;
+        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
+        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
 
-        for (int i = 0; i < values.length; i++) {
-            int tmpVal = values[i];
-            if (tmpVal > 0) {
-                if (tmpVal < lutLen) {
-                    newValues[i] = lut[tmpVal];
-                } else {
-                    newValues[i] = Float.NaN;
-                }
-            } else {
-                newValues[i] = Float.NaN;
-            }
+        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
+        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+
+        new_values = IASI_L1C_Utility.psuedoScanReorder2(new_values, numElems / 2, numLines * 2);
+
+        //- subset here, if necessary
+
+        return new_values;
+    }
+
+}
+
+class IASI_NCDF_RangeProcessor extends RangeProcessor {
+    float[] scaleFactors;
+
+    public IASI_NCDF_RangeProcessor(MultiDimensionReader reader, HashMap metadata) throws Exception {
+        super();
+        try {
+            scaleFactors = reader.getFloatArray("scale_factor", new int[]{0}, new int[]{8700}, new int[]{1});
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public float[] processRange(short[] values, HashMap subset) {
+        int channelIndex = (int) ((double[]) subset.get(SpectrumAdapter.channelIndex_name))[0];
+        float[] new_values = new float[values.length];
+        for (int k = 0; k < new_values.length; k++) {
+            new_values[k] = (100000f * values[k]) / (scaleFactors[channelIndex]);
         }
 
-        return newValues;
+        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
+        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
+
+        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
+        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+
+        new_values = IASI_L1C_Utility.psuedoScanReorder2(new_values, numElems / 2, numLines * 2);
+
+
+        return new_values;
+    }
+
+}
+
+class CrIS_RangeProcessor extends RangeProcessor {
+    RangeProcessor rangeProcessor = null;
+
+    public CrIS_RangeProcessor() throws Exception {
+        super();
+    }
+
+    public CrIS_RangeProcessor(RangeProcessor rangeProcessor) throws Exception {
+        super();
+        this.rangeProcessor = rangeProcessor;
+    }
+
+    public float[] processRange(float[] values, HashMap subset) {
+        if (rangeProcessor != null) {
+            values = rangeProcessor.processRange(values, null);
+        }
+
+        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
+        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
+
+        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
+        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+
+        values = CrIS_SDR_Utility.psuedoScanReorder(values, numElems * 3, numLines * 3);
+
+        return values;
+    }
+
+}
+
+class IASI_L1C_AAPP_RangeProcessor extends RangeProcessor {
+    RangeProcessor rangeProcessor = null;
+
+    public IASI_L1C_AAPP_RangeProcessor() throws Exception {
+        super();
+    }
+
+    public IASI_L1C_AAPP_RangeProcessor(RangeProcessor rangeProcessor) throws Exception {
+        super();
+        this.rangeProcessor = rangeProcessor;
+    }
+
+    public float[] processRange(float[] fvalues, HashMap subset) {
+
+        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
+        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
+
+        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
+        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+
+        fvalues = IASI_L1C_Utility.psuedoScanReorder2(fvalues, numElems * 2, numLines * 2);
+
+        return fvalues;
+    }
+
+}
+
+class MODIS_CloudMask extends RangeProcessor {
+
+    public MODIS_CloudMask() throws Exception {
+        super();
+    }
+
+    public float[] processRange(byte[] values, HashMap subset) {
+        int determined = 1;
+        float[] new_values = new float[values.length];
+
+        for (int k = 0; k < values.length; k++) {
+            int val = (int) values[k];
+            val = val & 7;
+            determined = val & 1;
+            //new_values[k] = (float) ((val >> 1) + determined);
+            new_values[k] = (float) (val >> 1);
+        }
+
+        return new_values;
+    }
+
+}
+
+
+class CloudSat_2B_GEOPROF_RangeProcessor extends RangeProcessor {
+
+    public CloudSat_2B_GEOPROF_RangeProcessor(MultiDimensionReader reader, HashMap metadata) throws Exception {
+        super(reader, metadata);
+        if (scale == null) { // use implicit default value since E05, E06 has removed the scale/offset from the Radar Refl variable
+            scale = new float[]{100f};
+            offset = new float[]{0f};
+        }
+    }
+
+    public float[] processRange(short[] values, HashMap subset) {
+        float[] new_values = new float[values.length];
+        for (int k = 0; k < values.length; k++) {
+            float val = (float) values[k];
+            if (val == missing[0]) {
+                new_values[k] = Float.NaN;
+            } else if ((val < valid_low) || (val > valid_high)) {
+                new_values[k] = -40f;
+            } else {
+                new_values[k] = val / scale[0] + offset[0];
+            }
+        }
+        return new_values;
     }
 
 }

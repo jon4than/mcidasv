@@ -29,71 +29,128 @@
 package edu.wisc.ssec.mcidasv.data.hydra;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.HashMap;
 
 public class AggregationRangeProcessor extends RangeProcessor {
 
-	List<RangeProcessor> rangeProcessors = new ArrayList<>();
+    ArrayList<RangeProcessor> rangeProcessors = new ArrayList<RangeProcessor>();
 
-	int rngIdx = 0;
+    int rngIdx = 0;
 
-	public AggregationRangeProcessor(GranuleAggregation aggrReader,
-			Map<String, Object> metadata) throws Exception {
-		super();
+    /**
+     * Creates a new AggregationRangeProcessor instance from supplied RangeProcessors. One for each granule.
+     *
+     * @param rngProcessors Supplied RangeProcessors for each individual granule.
+     * @throws Exception If there are granules with multiDimensionScale and others without it, in the granule set.
+     */
+    public AggregationRangeProcessor(RangeProcessor[] rngProcessors) throws Exception {
+        int num = 0;
+        for (int k = 0; k < rngProcessors.length; k++) {
+            if (rngProcessors[k].hasMultiDimensionScale()) {
+                num++;
+            }
+            rangeProcessors.add(rngProcessors[k]);
+        }
+        if (num > 0 && num != rngProcessors.length) {
+            throw new Exception("AggregationRangeProcessor: all or none can define a multiDimensionScale");
+        } else if (num == rngProcessors.length) {
+            setHasMultiDimensionScale(true);
+        }
 
-		List<NetCDFFile> readers = aggrReader.getReaders();
+    }
 
-		int num = 0;
+    /**
+     * Creates a new AggregationRangeProcessor instance, using the provided GranuleAggregation instance,
+     * metadata. Generates a RangeProcessor from metadata for each reader in the GranuleAggregation.
+     *
+     * @param aggrReader A GranuleAggregation object, to extract readers.
+     * @param metadata   A metadata HashMap object used by the RangeProcessor.
+     * @throws Exception If there are granules with multiDimensionScale and others without it, in the granule set.
+     */
+    public AggregationRangeProcessor(GranuleAggregation aggrReader, HashMap metadata) throws Exception {
+        super();
 
-		for (int rdrIdx = 0; rdrIdx < readers.size(); rdrIdx++) {
-			RangeProcessor rngProcessor = RangeProcessor.createRangeProcessor(
-					readers.get(rdrIdx), metadata);
+        ArrayList readers = aggrReader.getReaders();
 
-			if (rngProcessor.hasMultiDimensionScale()) {
-				num++;
-			}
+        int num = 0;
 
-			rangeProcessors.add(rngProcessor);
-		}
+        for (int rdrIdx = 0; rdrIdx < readers.size(); rdrIdx++) {
+            RangeProcessor rngProcessor =
+                    RangeProcessor.createRangeProcessor((MultiDimensionReader) readers.get(rdrIdx), metadata);
 
-		if (num > 0 && num != readers.size()) {
-			throw new Exception(
-					"AggregationRangeProcessor: all or none can define a multiDimensionScale");
-		} else if (num == readers.size()) {
-			setHasMultiDimensionScale(true);
-		}
+            if (rngProcessor.hasMultiDimensionScale()) {
+                num++;
+            }
 
-		// McIDAS-V [3158]: GranuleAggregation's method has HYDRA2's name
-		aggrReader.addPreProcessor(
-				(String) metadata.get(SwathAdapter.array_name), this);
-	}
+            rangeProcessors.add(rngProcessor);
+        }
 
-	public synchronized void setWhichRangeProcessor(int index) {
-		rngIdx = index;
-	}
+        if (num > 0 && num != readers.size()) {
+            throw new Exception("AggregationRangeProcessor: all or none can define a multiDimensionScale");
+        } else if (num == readers.size()) {
+            setHasMultiDimensionScale(true);
+        }
 
-	public synchronized void setMultiScaleIndex(int idx) {
-		rangeProcessors.get(rngIdx).setMultiScaleIndex(idx);
-	}
+    }
 
-	public synchronized float[] processRange(byte[] values, Map<String, double[]> subset) {
-		return rangeProcessors.get(rngIdx).processRange(values, subset);
-	}
+    /**
+     * Creates a new AggregationRangeProcessor instance, using the provided GranuleAggregation instance,
+     * and supplied RangeProcessor.
+     *
+     * @param aggrReader   A GranuleAggregation object, to extract readers.
+     * @param rngProcessor A supplied RangeProcessor.
+     * @throws Exception If there are granules with multiDimensionScale and others without it, in the granule set.
+     */
+    public AggregationRangeProcessor(GranuleAggregation aggrReader, RangeProcessor rngProcessor) throws Exception {
+        super();
 
-	public synchronized float[] processRange(short[] values, Map<String, double[]> subset) {
-		return rangeProcessors.get(rngIdx).processRange(values, subset);
-	}
+        ArrayList readers = aggrReader.getReaders();
 
-	public synchronized float[] processRange(float[] values, Map<String, double[]> subset) {
-		return rangeProcessors.get(rngIdx).processRange(values, subset);
-	}
+        int num = 0;
 
-	public synchronized double[] processRange(double[] values, Map<String, double[]> subset) {
-		return rangeProcessors.get(rngIdx).processRange(values, subset);
-	}
+        for (int rdrIdx = 0; rdrIdx < readers.size(); rdrIdx++) {
 
-	public synchronized float[] processRangeUshort(int[] values, Map<String, double[]> subset) {
-		return rangeProcessors.get(rngIdx).processRangeUshorts(values, subset);
-	}
+            if (rngProcessor.hasMultiDimensionScale()) {
+                num++;
+            }
+
+            rangeProcessors.add(rngProcessor);
+        }
+
+        if (num > 0 && num != readers.size()) {
+            throw new Exception("AggregationRangeProcessor: all or none can define a multiDimensionScale");
+        } else if (num == readers.size()) {
+            setHasMultiDimensionScale(true);
+        }
+
+    }
+
+    public synchronized void setWhichRangeProcessor(int index) {
+        rngIdx = index;
+    }
+
+    public synchronized void setMultiScaleIndex(int idx) {
+        rangeProcessors.get(rngIdx).setMultiScaleIndex(idx);
+    }
+
+
+    public synchronized float[] processRange(byte[] values, HashMap subset) {
+        return rangeProcessors.get(rngIdx).processRange(values, subset);
+    }
+
+    public synchronized float[] processRange(short[] values, HashMap subset) {
+        return rangeProcessors.get(rngIdx).processRange(values, subset);
+    }
+
+    public synchronized float[] processRange(int[] values, HashMap subset) {
+        return rangeProcessors.get(rngIdx).processRange(values, subset);
+    }
+
+    public synchronized float[] processRange(float[] values, HashMap subset) {
+        return rangeProcessors.get(rngIdx).processRange(values, subset);
+    }
+
+    public synchronized double[] processRange(double[] values, HashMap subset) {
+        return rangeProcessors.get(rngIdx).processRange(values, subset);
+    }
 }
