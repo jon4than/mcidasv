@@ -30,6 +30,8 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+// McIDAS-V [3158]: GranuleAggregation.getReaders returns a List
+import java.util.List;
 
 public class AggregationRangeProcessor extends RangeProcessor {
 
@@ -70,7 +72,9 @@ public class AggregationRangeProcessor extends RangeProcessor {
     public AggregationRangeProcessor(GranuleAggregation aggrReader, HashMap metadata) throws Exception {
         super();
 
-        ArrayList readers = aggrReader.getReaders();
+        // McIDAS-V [3158]: GranuleAggregation.getReaders returns a List
+        //ArrayList readers = aggrReader.getReaders();
+        List<NetCDFFile> readers = aggrReader.getReaders();
 
         int num = 0;
 
@@ -104,7 +108,9 @@ public class AggregationRangeProcessor extends RangeProcessor {
     public AggregationRangeProcessor(GranuleAggregation aggrReader, RangeProcessor rngProcessor) throws Exception {
         super();
 
-        ArrayList readers = aggrReader.getReaders();
+        // McIDAS-V [3158]: GranuleAggregation.getReaders returns a List
+        //ArrayList readers = aggrReader.getReaders();
+        List<NetCDFFile> readers = aggrReader.getReaders();
 
         int num = 0;
 
@@ -153,4 +159,11 @@ public class AggregationRangeProcessor extends RangeProcessor {
     public synchronized double[] processRange(double[] values, HashMap subset) {
         return rangeProcessors.get(rngIdx).processRange(values, subset);
     }
+
+    // McIDAS-V [3158] start: McV's unsigned shorts (widened to int by
+    // GranuleAggregation)
+    public synchronized float[] processRangeUshort(int[] values, HashMap subset) {
+        return rangeProcessors.get(rngIdx).processRangeUshorts(values, subset);
+    }
+    // McIDAS-V [3158] end
 }

@@ -31,6 +31,10 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 import java.util.HashMap;
 import java.util.StringTokenizer;
 
+// McIDAS-V [3158]: McV's quality flags; McV's readers give array types as DataType
+import edu.wisc.ssec.mcidasv.data.QualityFlag;
+import ucar.ma2.DataType;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,6 +64,10 @@ public class RangeProcessor {
 //					case "IASI_L1C_AAPP":
 //						return new IASI_L1C_AAPP_RangeProcessor(new RangeProcessor(reader, metadata));
             case "GEOPROF":
+                return new CloudSat_2B_GEOPROF_RangeProcessor(reader, metadata);
+            // McIDAS-V [3158]: McV's MultiDimensionDataSource names CloudSat
+            // radar reflectivity's product 2B-GEOPROF
+            case "2B-GEOPROF":
                 return new CloudSat_2B_GEOPROF_RangeProcessor(reader, metadata);
             case "ModisCloudMask":
                 return new MODIS_CloudMask();
@@ -192,10 +200,28 @@ public class RangeProcessor {
         }
 
 
-        String metaStr = (String) metadata.get("scale_name");
-        if (metaStr == null) {
-            metaStr = "scale_factor";
+        // McIDAS-V [3158] start: data the reader says is unsigned (netCDF-4 and
+        // HDF5 ubyte and ushort) is unsigned whatever the metadata says, so
+        // its fill value and valid range are read as unsigned too
+        if (!unsigned && (array_name != null)) {
+            DataType arrayType = reader.getArrayType(array_name);
+            if ((arrayType != null) && arrayType.isUnsigned()) {
+                unsigned = true;
+            }
         }
+        // McIDAS-V [3158] end
+
+        String metaStr = (String) metadata.get("scale_name");
+        // McIDAS-V [3158] start: no scaling unless the metadata names the
+        // scale attribute. The formula depends on the product (HDF4
+        // scale * (count - offset), CF count * scale + offset with "unpack"),
+        // so a convention default would silently rescale CF products in
+        // tables that never named their scale (AWG, geocat, MHS); the fill
+        // value and valid range still use the convention names.
+        //if (metaStr == null) {
+        //    metaStr = "scale_factor";
+        //}
+        // McIDAS-V [3158] end
         scale = getAttributeAsFloatArray(array_name, metaStr);
 
         if (divideByScale && scale != null) {
@@ -232,7 +258,14 @@ public class RangeProcessor {
         if (unsigned) {
             if (missing != null) {
                 for (int i = 0; i < missing.length; i++) {
-                    missing[i] = (float) Util.unsignedShortToInt((short) missing[i]);
+                    // McIDAS-V [3158] start: leave NaN alone: (short) NaN is 0,
+                    // so count 0 would become fill. SuomiNPPDataSource adds a
+                    // NaN fill value for variables without _Unsigned.
+                    //missing[i] = (float) Util.unsignedShortToInt((short) missing[i]);
+                    if (!Double.isNaN(missing[i])) {
+                        missing[i] = (float) Util.unsignedShortToInt((short) missing[i]);
+                    }
+                    // McIDAS-V [3158] end
                 }
             }
         }
@@ -413,7 +446,9 @@ public class RangeProcessor {
         try {
             arrayAttr = reader.getArrayAttribute(arrayName, attrName);
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: log with the names
+            //e.printStackTrace();
+            logger.error("Problem getting array attribute. arrayName: '{}', attrName: '{}'", arrayName, attrName, e);
         }
 
         if (arrayAttr != null) {
@@ -440,13 +475,23 @@ public class RangeProcessor {
                 for (int k = 0; k < attr.length; k++) fltArray[k] = (float) attr[k];
             } else if (arrayAttr.getType().equals(String.class)) {
                 String[] attr = (String[]) arrayAttr.getArray();
-                StringTokenizer stok = new StringTokenizer(attr[0], ", ");
-                int num = stok.countTokens();
-                fltArray = new float[num];
-                for (int k = 0; k < num; k++) {
-                    String str = stok.nextToken();
-                    fltArray[k] = Float.valueOf(str);
+                // McIDAS-V [3158] start: text that isn't numbers counts as no
+                // attribute (CALIPSO has valid_range "-90.0 ... 90.0")
+                //StringTokenizer stok = new StringTokenizer(attr[0], ", ");
+                //int num = stok.countTokens();
+                //fltArray = new float[num];
+                //for (int k = 0; k < num; k++) {
+                //    String str = stok.nextToken();
+                //    fltArray[k] = Float.valueOf(str);
+                //}
+                double[] numbers = parseNumbers(arrayName, attrName, attr[0]);
+                if (numbers != null) {
+                    fltArray = new float[numbers.length];
+                    for (int k = 0; k < numbers.length; k++) {
+                        fltArray[k] = (float) numbers[k];
+                    }
                 }
+                // McIDAS-V [3158] end
             }
 
 
@@ -466,7 +511,9 @@ public class RangeProcessor {
         try {
             arrayAttr = reader.getArrayAttribute(arrayName, attrName);
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: log with the names
+            //e.printStackTrace();
+            logger.error("Problem getting array attribute. arrayName: '{}', attrName: '{}'", arrayName, attrName, e);
         }
 
         if (arrayAttr != null) {
@@ -478,7 +525,16 @@ public class RangeProcessor {
             } else if (arrayAttr.getType().equals(Short.TYPE)) {
                 short[] attr = (short[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
+                // McIDAS-V [3158] start: McV's unsigned short attributes
+                //for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
+                for (int k = 0; k < attr.length; k++) {
+                    if (unsigned) {
+                        dblArray[k] = (double) Util.unsignedShortToInt(attr[k]);
+                    } else {
+                        dblArray[k] = (double) attr[k];
+                    }
+                }
+                // McIDAS-V [3158] end
             } else if (arrayAttr.getType().equals(Integer.TYPE)) {
                 int[] attr = (int[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
@@ -490,21 +546,65 @@ public class RangeProcessor {
             } else if (arrayAttr.getType().equals(Byte.TYPE)) {
                 byte[] attr = (byte[]) arrayAttr.getArray();
                 dblArray = new double[attr.length];
-                for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
+                // McIDAS-V [3158] start: byte attributes of unsigned data are
+                // unsigned too (a netCDF-4 ubyte variable's _FillValue 250 is
+                // the byte -6; taken as signed it never matches the data)
+                //for (int k = 0; k < attr.length; k++) dblArray[k] = (double) attr[k];
+                for (int k = 0; k < attr.length; k++) {
+                    if (unsigned) {
+                        dblArray[k] = (double) Util.unsignedByteToInt(attr[k]);
+                    } else {
+                        dblArray[k] = (double) attr[k];
+                    }
+                }
+                // McIDAS-V [3158] end
             } else if (arrayAttr.getType().equals(String.class)) {
                 String[] attr = (String[]) arrayAttr.getArray();
-                StringTokenizer stok = new StringTokenizer(attr[0], ", ");
-                int num = stok.countTokens();
-                dblArray = new double[num];
-                for (int k = 0; k < num; k++) {
-                    String str = stok.nextToken();
-                    dblArray[k] = Double.valueOf(str);
-                }
+                // McIDAS-V [3158] start: text that isn't numbers counts as no
+                // attribute, see getAttributeAsFloatArray
+                //StringTokenizer stok = new StringTokenizer(attr[0], ", ");
+                //int num = stok.countTokens();
+                //dblArray = new double[num];
+                //for (int k = 0; k < num; k++) {
+                //    String str = stok.nextToken();
+                //    dblArray[k] = Double.valueOf(str);
+                //}
+                dblArray = parseNumbers(arrayName, attrName, attr[0]);
+                // McIDAS-V [3158] end
             }
         }
 
         return dblArray;
     }
+
+    // McIDAS-V [3158] start: parse a text attribute's numbers, or null
+    /**
+     * The numbers in a text attribute, separated by commas or spaces, such as
+     * {@code "0, 254"}.
+     *
+     * @param arrayName Array the attribute belongs to, for the log.
+     * @param attrName Attribute name, for the log.
+     * @param text Attribute value.
+     *
+     * @return The numbers, or {@code null} (logged) if any part isn't a
+     *     number, so the attribute counts as absent.
+     */
+    static double[] parseNumbers(String arrayName, String attrName, String text) {
+        StringTokenizer stok = new StringTokenizer(text, ", ");
+        int num = stok.countTokens();
+        double[] numbers = new double[num];
+        for (int k = 0; k < num; k++) {
+            String str = stok.nextToken();
+            try {
+                numbers[k] = Double.parseDouble(str);
+            } catch (NumberFormatException e) {
+                logger.warn("Ignoring attribute '{}' of '{}': '{}' isn't numbers", attrName, arrayName, text);
+                return null;
+            }
+        }
+        return numbers;
+    }
+    // McIDAS-V [3158] end
 
     /**
      * Process a range of data from a byte array
@@ -564,6 +664,18 @@ public class RangeProcessor {
                 }
             }
 
+            // McIDAS-V [3158] start: one scale value for every channel, as
+            // HYDRA2's short and int paths have (scale[soIndex] runs off the
+            // end when a read starts past channel 0, for example an ATMS
+            // channel from SuomiNPPDataSource, which gives one scale_factor)
+            if (scale != null && scale.length == 1) {
+                if (unpack) {
+                    new_values[k] = (scale[0] * val) + offset[0];
+                } else {
+                    new_values[k] = scale[0] * (val - offset[0]);
+                }
+            } else
+            // McIDAS-V [3158] end
             if (scale != null) {
                 if (unpack) {
                     if (multiScaleDimLen == 1) {
@@ -917,33 +1029,279 @@ public class RangeProcessor {
         this.soIndex = idx;
     }
 
-}
+    // McIDAS-V [3158] start: McV's quality flags, unsigned shorts (as int)
+    // and lookup tables, used by GranuleAggregation for VIIRS
+    /**
+     * Process a range of data from an array of {@code byte} values where bytes
+     * are packed bit or multi-bit fields of quality flags. Based on info in a
+     * {@link QualityFlag} object passed in, we extract and return values for
+     * that flag.
+     * 
+     * @param values
+     *            Input byte values. Cannot be {@code null}.
+     * @param subset
+     *            Optional subset.
+     * @param qf
+     *            Quality flag.
+     *
+     * @return Processed range.
+     */
 
-class IASI_RangeProcessor extends RangeProcessor {
+    public float[] processRangeQualityFlag(int[] values, HashMap subset, QualityFlag qf) {
 
-    public IASI_RangeProcessor() throws Exception {
-        super();
+        if (subset != null) {
+            if (subset.get(multiScaleDimName) != null) {
+                soIndex = (int) ((double[]) subset.get(multiScaleDimName))[0];
+            }
+        }
+
+        float[] newValues = new float[values.length];
+
+        float val = 0f;
+        int bitOffset = qf.getBitOffset();
+        int divisor = -1;
+
+        // map bit offset to a divisor
+        switch (bitOffset) {
+            case 1:
+                divisor = 2;
+                break;
+            case 2:
+                divisor = 4;
+                break;
+            case 3:
+                divisor = 8;
+                break;
+            case 4:
+                divisor = 16;
+                break;
+            case 5:
+                divisor = 32;
+                break;
+            case 6:
+                divisor = 64;
+                break;
+            case 7:
+                divisor = 128;
+                break;
+            default:
+                divisor = 1;
+                break;
+        }
+
+        // now map bit width to a mask
+        int numBits = qf.getNumBits();
+        int mask = -1;
+        switch (numBits) {
+            case 1:
+                mask = (int) 0x00000001;
+                break;
+            case 2:
+                mask = (int) 0x00000003;
+                break;
+            case 3:
+                mask = (int) 0x00000007;
+                break;
+            case 4:
+                mask = (int) 0x0000000F;
+                break;
+            case 5:
+                mask = (int) 0x0000001F;
+                break;
+            case 6:
+                mask = (int) 0x0000003F;
+                break;
+            case 7:
+                mask = (int) 0x0000007F;
+                break;
+            default:
+                mask = (int) 0x00000000;
+                break;
+        }
+
+        for (int k = 0; k < values.length; k++) {
+            val = (float) ((values[k] / divisor) & mask);
+            newValues[k] = val;
+        }
+
+        return newValues;
     }
 
-    public float[] processRange(short[] values, HashMap subset) {
-        int channelIndex = (int) ((double[]) subset.get(SpectrumAdapter.channelIndex_name))[0];
+    public float[] processRangeUshorts(int[] values, HashMap subset) {
 
-        float[] new_values = IASI_L1C_Utility.getDecodedIASIImage(values, null, channelIndex);
+        int multiScaleDimLen = 1;
 
-        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
-        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
+        if (subset != null) {
+            if (subset.get(multiScaleDimName) != null) {
+                double[] coords = (double[]) subset.get(multiScaleDimName);
+                soIndex = (int) coords[0];
+                multiScaleDimLen = (int) (coords[1] - coords[0] + 1.0);
+            }
+        }
 
-        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
-        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+        float[] new_values = new float[values.length];
 
-        new_values = IASI_L1C_Utility.psuedoScanReorder2(new_values, numElems / 2, numLines * 2);
+        float val = 0f;
+        int i = 0;
+        boolean isMissing = false;
 
-        //- subset here, if necessary
+        for (int k = 0; k < values.length; k++) {
 
+            val = (float) values[k];
+            if (unsigned) {
+                i = Util.unsignedShortToInt((short)values[k]);
+                val = (float) i;
+            }
+
+            // first, check the (possibly multiple) missing values
+            isMissing = false;
+            if (missing != null) {
+                for (int mvIdx = 0; mvIdx < missing.length; mvIdx++) {
+                    if (val == missing[mvIdx]) {
+                        isMissing = true;
+                        break;
+                    }
+                }
+            }
+
+            if (isMissing) {
+                new_values[k] = Float.NaN;
+                continue;
+            }
+
+            if (rangeCheckBeforeScaling) {
+                if ((val < valid_low) || (val > valid_high)) {
+                    new_values[k] = Float.NaN;
+                    continue;
+                }
+            }
+
+            // McIDAS-V [3158] start: one scale value for every channel, as
+            // HYDRA2's short and int paths have (scale[soIndex] runs off the
+            // end when a read starts past channel 0, for example an ATMS
+            // channel from SuomiNPPDataSource, which gives one scale_factor)
+            if (scale != null && scale.length == 1) {
+                if (unpack) {
+                    new_values[k] = (scale[0] * val) + offset[0];
+                } else {
+                    new_values[k] = scale[0] * (val - offset[0]);
+                }
+            } else
+            // McIDAS-V [3158] end
+            if (scale != null) {
+                if (unpack) {
+                    if (multiScaleDimLen == 1) {
+                        new_values[k] = (scale[soIndex] * val) + offset[soIndex];
+                    } else {
+                        new_values[k] = (scale[soIndex + k] * val) + offset[soIndex + k];
+                    }
+                } else {
+                    if (multiScaleDimLen == 1) {
+                        new_values[k] = scale[soIndex] * (val - offset[soIndex]);
+                    } else {
+
+                        new_values[k] = scale[soIndex + k] * (val - offset[soIndex + k]);
+                    }
+                }
+            } else {
+                new_values[k] = val;
+            }
+
+            // do valid range check AFTER scaling?
+            if (!rangeCheckBeforeScaling) {
+                if ((new_values[k] < valid_low) || (new_values[k] > valid_high)) {
+                    new_values[k] = Float.NaN;
+                }
+            }
+        }
         return new_values;
     }
 
+    /**
+     * Should be generalized. For now works for short to float conversions
+     * 
+     * @param values
+     *            the set of input values to map
+     * @param lut
+     *            the lookup table for direct mapping input to output values
+     * @return output array as primitive floats
+     */
+
+    public Object processRangeApplyLUT(short[] values, float[] lut) {
+
+        float[] newValues = new float[values.length];
+
+        int lutLen = lut.length;
+
+        for (int i = 0; i < values.length; i++) {
+            int tmpVal = values[i];
+            if (tmpVal > 0) {
+                if (tmpVal < lutLen) {
+                    newValues[i] = lut[tmpVal];
+                } else {
+                    newValues[i] = Float.NaN;
+                }
+            } else {
+                newValues[i] = Float.NaN;
+            }
+        }
+
+        return newValues;
+    }
+
+    public Object processRangeUshortsApplyLUT(int[] values, float[] lut) {
+
+        float[] newValues = new float[values.length];
+
+        int lutLen = lut.length;
+
+        for (int i = 0; i < values.length; i++) {
+            int tmpVal = values[i];
+            if (tmpVal > 0) {
+                if (tmpVal < lutLen) {
+                    newValues[i] = lut[tmpVal];
+                } else {
+                    newValues[i] = Float.NaN;
+                }
+            } else {
+                newValues[i] = Float.NaN;
+            }
+        }
+
+        return newValues;
+    }
+    // McIDAS-V [3158] end
+
 }
+
+// McIDAS-V [3158] start: McV's IASI_RangeProcessor.java until the IASI
+// adapter group is merged (McV's assumes the whole swath width)
+//class IASI_RangeProcessor extends RangeProcessor {
+//
+//    public IASI_RangeProcessor() throws Exception {
+//        super();
+//    }
+//
+//    public float[] processRange(short[] values, HashMap subset) {
+//        int channelIndex = (int) ((double[]) subset.get(SpectrumAdapter.channelIndex_name))[0];
+//
+//        float[] new_values = IASI_L1C_Utility.getDecodedIASIImage(values, null, channelIndex);
+//
+//        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
+//        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
+//
+//        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
+//        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+//
+//        new_values = IASI_L1C_Utility.psuedoScanReorder2(new_values, numElems / 2, numLines * 2);
+//
+//        //- subset here, if necessary
+//
+//        return new_values;
+//    }
+//
+//}
+// McIDAS-V [3158] end
 
 class IASI_NCDF_RangeProcessor extends RangeProcessor {
     float[] scaleFactors;
@@ -978,35 +1336,38 @@ class IASI_NCDF_RangeProcessor extends RangeProcessor {
 
 }
 
-class CrIS_RangeProcessor extends RangeProcessor {
-    RangeProcessor rangeProcessor = null;
-
-    public CrIS_RangeProcessor() throws Exception {
-        super();
-    }
-
-    public CrIS_RangeProcessor(RangeProcessor rangeProcessor) throws Exception {
-        super();
-        this.rangeProcessor = rangeProcessor;
-    }
-
-    public float[] processRange(float[] values, HashMap subset) {
-        if (rangeProcessor != null) {
-            values = rangeProcessor.processRange(values, null);
-        }
-
-        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
-        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
-
-        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
-        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
-
-        values = CrIS_SDR_Utility.psuedoScanReorder(values, numElems * 3, numLines * 3);
-
-        return values;
-    }
-
-}
+// McIDAS-V [3158] start: McV's CrIS_RangeProcessor.java until the CrIS
+// group is merged (McV's assumes the whole swath width)
+//class CrIS_RangeProcessor extends RangeProcessor {
+//    RangeProcessor rangeProcessor = null;
+//
+//    public CrIS_RangeProcessor() throws Exception {
+//        super();
+//    }
+//
+//    public CrIS_RangeProcessor(RangeProcessor rangeProcessor) throws Exception {
+//        super();
+//        this.rangeProcessor = rangeProcessor;
+//    }
+//
+//    public float[] processRange(float[] values, HashMap subset) {
+//        if (rangeProcessor != null) {
+//            values = rangeProcessor.processRange(values, null);
+//        }
+//
+//        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
+//        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
+//
+//        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
+//        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+//
+//        values = CrIS_SDR_Utility.psuedoScanReorder(values, numElems * 3, numLines * 3);
+//
+//        return values;
+//    }
+//
+//}
+// McIDAS-V [3158] end
 
 class IASI_L1C_AAPP_RangeProcessor extends RangeProcessor {
     RangeProcessor rangeProcessor = null;

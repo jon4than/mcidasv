@@ -30,6 +30,7 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.List;
@@ -249,11 +250,11 @@ class SwathNavigationTest {
     }
 
     /**
-     * McV passes float geolocation through as read: a fill value stays a
-     * number. HYDRA2 turns it into NaN with a {@link RangeProcessor}.
+     * Float geolocation goes through a {@link RangeProcessor}, as in HYDRA2:
+     * a fill value becomes NaN (McV used to keep it as a number).
      */
     @Test
-    void floatGeolocationFillValueIsKeptAsRead() throws Exception {
+    void floatGeolocationFillValueBecomesNaN() throws Exception {
         float[][] geo = linearGeolocation(6, 8, 1, 0, 1, 0);
         geo[0][0] = -999f;
         InMemoryReader reader = swathReader(6, 8, 6, 8, geo);
@@ -267,16 +268,16 @@ class SwathNavigationTest {
         LongitudeLatitudeCoordinateSystem cs = navigationOf(adapter, subset);
 
         float[][] samples = cs.getTheGridded2DSet().getSamples(false);
-        assertEquals(-999f, samples[0][0]);
+        assertTrue(Float.isNaN(samples[0][0]));
         assertEquals((float) expectedLat(0), samples[1][0]);
     }
 
     /**
-     * McV passes float geolocation through as read: a value outside the
-     * array's {@code valid_range} is kept. HYDRA2 turns it into NaN.
+     * A float geolocation value outside the array's {@code valid_range}
+     * becomes NaN, as in HYDRA2 (McV used to keep it).
      */
     @Test
-    void floatGeolocationOutsideValidRangeIsKeptAsRead() throws Exception {
+    void floatGeolocationOutsideValidRangeBecomesNaN() throws Exception {
         float[][] geo = linearGeolocation(6, 8, 1, 0, 1, 0);
         // last sample, away from the center the coordinate system projects about
         geo[1][47] = 95f;
@@ -288,7 +289,7 @@ class SwathNavigationTest {
         LongitudeLatitudeCoordinateSystem cs = navigationOf(adapter, subset);
 
         float[][] samples = cs.getTheGridded2DSet().getSamples(false);
-        assertEquals(95f, samples[1][47]);
+        assertTrue(Float.isNaN(samples[1][47]));
     }
 
     /**
@@ -322,6 +323,41 @@ class SwathNavigationTest {
         HashMap<String, Object> metadata = swathMetadata();
         metadata.put("geo_scale_name", "SCALE_FACTOR");
         metadata.put("geo_offset_name", "ADD_OFFSET");
+        SwathAdapter adapter = new SwathAdapter(reader, metadata);
+
+        Map<String, double[]> subset = subset(new double[] {0, 5, 1}, new double[] {0, 7, 1});
+        LongitudeLatitudeCoordinateSystem cs = navigationOf(adapter, subset);
+
+        float[][] samples = cs.getTheGridded2DSet().getSamples(false);
+        assertEquals(geo[0][9], samples[0][9], 1.0e-3);
+        assertEquals(geo[1][9], samples[1][9], 1.0e-3);
+    }
+
+    /**
+     * Int geolocation is unpacked like short geolocation (McV used to throw
+     * {@code UnsupportedOperationException}; HYDRA2's code is restored).
+     */
+    @Test
+    void intGeolocationIsScaled() throws Exception {
+        float[][] geo = linearGeolocation(6, 8, 1, 0, 1, 0);
+        float scale = 0.001f;
+        int[] lonCounts = new int[geo[0].length];
+        int[] latCounts = new int[geo[1].length];
+        for (int k = 0; k < lonCounts.length; k++) {
+            // invert value = scale * count (no offset attribute)
+            lonCounts[k] = Math.round(geo[0][k] / scale);
+            latCounts[k] = Math.round(geo[1][k] / scale);
+        }
+
+        InMemoryReader reader = new InMemoryReader();
+        reader.addArray(DATA, new String[] {"line", "elem"}, new int[] {6, 8}, new float[48]);
+        reader.addArray(LON, new String[] {"geo_line", "geo_elem"}, new int[] {6, 8}, lonCounts);
+        reader.addArray(LAT, new String[] {"geo_line", "geo_elem"}, new int[] {6, 8}, latCounts);
+        for (String name : new String[] {LON, LAT}) {
+            reader.addAttribute(name, "SCALE_FACTOR", HDFArray.make(new float[] {scale}));
+        }
+        HashMap<String, Object> metadata = swathMetadata();
+        metadata.put("geo_scale_name", "SCALE_FACTOR");
         SwathAdapter adapter = new SwathAdapter(reader, metadata);
 
         Map<String, double[]> subset = subset(new double[] {0, 5, 1}, new double[] {0, 7, 1});

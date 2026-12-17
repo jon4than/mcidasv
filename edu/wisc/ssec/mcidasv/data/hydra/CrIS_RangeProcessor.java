@@ -28,7 +28,7 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import java.util.Map;
+import java.util.HashMap;
 
 public class CrIS_RangeProcessor extends RangeProcessor {
 
@@ -36,9 +36,10 @@ public class CrIS_RangeProcessor extends RangeProcessor {
 		super();
 	}
 
-	public float[] processRange(float[] values, Map<String, double[]> subset) {
+	@Override
+	public float[] processRange(float[] values, HashMap subset) {
 
-		double[] track_coords = subset.get(SwathAdapter.track_name);
+		double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
 		int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
 		values = CrIS_SDR_Utility.psuedoScanReorder(values, 90, numLines * 3);
 

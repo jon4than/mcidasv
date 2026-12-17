@@ -800,9 +800,11 @@ public class GranuleAggregation implements MultiDimensionReader {
 
         // McIDAS-V [3158] start: McV's output, always float[]: unsigned short
         // and byte data are widened to int[] for McV's range processing
-        // (unsigned shorts, quality flags, LUTs), other types converted to
-        // float. HYDRA2 keeps the variable's type when there is no range
-        // processor, and passes obj (the subset) to it; see processArray.
+        // (unsigned shorts, quality flags, LUTs); other types keep their own
+        // type when there is a range processor, and are converted to float
+        // when there isn't. HYDRA2 keeps the variable's type when there is no
+        // range processor. The subset (obj) goes to the range processor, as
+        // in HYDRA2; see processArray.
         DataType arrayType = getArrayType(array_name);
         RangeProcessor rngProcessor = varToRangeProcessor.get(array_name);
 
@@ -854,19 +856,27 @@ public class GranuleAggregation implements MultiDimensionReader {
                     }
                 }
                 newPrim = intArr;
+            } else if (rngProcessor != null) {
+                // short[], byte[], int[], float[] or double[], for the range
+                // processor's method for that type (converted to float first,
+                // processArray's casts failed for all but float)
+                newPrim = a.copyTo1DJavaArray();
             } else {
                 newPrim = a.get1DJavaArray(DataType.FLOAT);
             }
 
             Object primArray = processArray(
-                mapName, arrayType, granIdx, newPrim, rngProcessor, start, count
+                mapName, arrayType, granIdx, newPrim, rngProcessor, obj
             );
 
             if (primArray != null) {
+                // the range processors return float[], except for double
+                // data; widened unsigned data without a processor is int[]
+                float[] floats = toFloats(primArray);
                 if (a.getSize() > remaining) {
-                    System.arraycopy(primArray, 0, finalArray, destPos, remaining);
+                    System.arraycopy(floats, 0, finalArray, destPos, remaining);
                 } else {
-                    System.arraycopy(primArray, 0, finalArray, destPos, (int) a.getSize());
+                    System.arraycopy(floats, 0, finalArray, destPos, (int) a.getSize());
                 }
                 destPos += a.getSize();
                 remaining -= (int) a.getSize();
@@ -905,53 +915,92 @@ public class GranuleAggregation implements MultiDimensionReader {
         return this.ncdfal;
     }
 
-    // McIDAS-V [3158] start: McV's range processing (DataType, unsigned
-    // shorts, quality flags, LUTs) until RangeProcessor is merged. HYDRA2's
-    // passes the subset (obj) on and has an int[] path:
+    // McIDAS-V [3158] start: McV's range processing (unsigned shorts, quality
+    // flags, LUTs), dispatched on the values' Java type as HYDRA2's is, with
+    // the subset (obj) passed on as HYDRA2 does. Unsigned short and byte
+    // data arrive widened to int[] (see readArray); arrayType tells them apart.
     //private Object processArray(Class arrayType, int granIdx, Object values, RangeProcessor rngProcessor, Object obj) {
     /* pass individual granule pieces just read from dataset through the RangeProcessor */
-    private Object processArray(String mapName, DataType arrayType, int granIdx, Object values, RangeProcessor rngProcessor, int[] start, int[] count) {
+    private Object processArray(String mapName, DataType arrayType, int granIdx, Object values, RangeProcessor rngProcessor, Object obj) {
 
         if (rngProcessor == null) {
             return values;
-        } else {
-            ((AggregationRangeProcessor) rngProcessor).setWhichRangeProcessor(granIdx);
-
-            Object outArray = null;
-
-            if (arrayType == DataType.SHORT) {
-                // if variable is a LUT var, apply LUT
-                if ((lutMap != null) && (lutMap.containsKey(mapName))) {
-                    float lut[] = lutMap.get(mapName);
-                    outArray = rngProcessor.processRangeApplyLUT((short[]) values, lut);
-                } else {
-                    outArray = rngProcessor.processRange((short[]) values, null);
-                }
-            } else if (arrayType == DataType.BYTE || arrayType == DataType.UBYTE) {
-                // if variable is a bit-field quality flag, apply mask
-                if ((qfMap != null) && (qfMap.containsKey(origName))) {
-                    QualityFlag qf = qfMap.get(origName);
-                    outArray = rngProcessor.processRangeQualityFlag((int []) values, null, qf);
-                } else {
-                    outArray = rngProcessor.processRange((byte[]) values, null);
-                }
-            } else if (arrayType == DataType.FLOAT) {
-                outArray = rngProcessor.processRange((float[]) values, null);
-            } else if (arrayType == DataType.DOUBLE) {
-                outArray = rngProcessor.processRange((double[]) values, null);
-            } else if (arrayType == DataType.USHORT) {
-                AggregationRangeProcessor aggRangeProc = ((AggregationRangeProcessor) rngProcessor);
-                // if variable is a LUT var, apply LUT
-                if ((lutMap != null) && (lutMap.containsKey(mapName))) {
-                    float lut[] = lutMap.get(mapName);
-                    outArray = aggRangeProc.processRangeUshortsApplyLUT((int[]) values, lut);
-                } else {
-                    outArray = aggRangeProc.processRangeUshort((int[]) values, null);
-                }
-            }
-
-            return outArray;
         }
+
+        AggregationRangeProcessor aggRangeProc = (AggregationRangeProcessor) rngProcessor;
+        aggRangeProc.setWhichRangeProcessor(granIdx);
+
+        HashMap subset = (HashMap) obj;
+        boolean isLUT = (lutMap != null) && lutMap.containsKey(mapName);
+        // the name asked for, not origName: origName stays set after a
+        // quality flag is read, so other arrays would be decoded as that flag
+        boolean isQualityFlag = (qfMap != null) && qfMap.containsKey(mapName);
+
+        Object outArray = null;
+
+        if (values instanceof short[]) {
+            if (isLUT) {
+                outArray = rngProcessor.processRangeApplyLUT((short[]) values, lutMap.get(mapName));
+            } else {
+                outArray = rngProcessor.processRange((short[]) values, subset);
+            }
+        } else if (values instanceof byte[]) {
+            if (isQualityFlag) {
+                // quality flags are bit fields: widen as unsigned, as for UBYTE
+                byte[] bytes = (byte[]) values;
+                int[] ints = new int[bytes.length];
+                for (int i = 0; i < bytes.length; i++) {
+                    ints[i] = Byte.toUnsignedInt(bytes[i]);
+                }
+                outArray = rngProcessor.processRangeQualityFlag(ints, subset, qfMap.get(mapName));
+            } else {
+                outArray = rngProcessor.processRange((byte[]) values, subset);
+            }
+        } else if (values instanceof int[]) {
+            int[] ints = (int[]) values;
+            if (arrayType == DataType.USHORT) {
+                if (isLUT) {
+                    outArray = aggRangeProc.processRangeUshortsApplyLUT(ints, lutMap.get(mapName));
+                } else {
+                    outArray = aggRangeProc.processRangeUshort(ints, subset);
+                }
+            } else if (isQualityFlag) {
+                outArray = rngProcessor.processRangeQualityFlag(ints, subset, qfMap.get(mapName));
+            } else {
+                // int data, or unsigned bytes already widened
+                outArray = rngProcessor.processRange(ints, subset);
+            }
+        } else if (values instanceof float[]) {
+            outArray = rngProcessor.processRange((float[]) values, subset);
+        } else if (values instanceof double[]) {
+            outArray = rngProcessor.processRange((double[]) values, subset);
+        }
+
+        return outArray;
+    }
+
+    /**
+     * {@code values} (a float[], int[] or double[]) as float[], for McV's
+     * output, which is always float[].
+     */
+    private static float[] toFloats(Object values) {
+        float[] floats;
+        if (values instanceof int[]) {
+            int[] ints = (int[]) values;
+            floats = new float[ints.length];
+            for (int i = 0; i < ints.length; i++) {
+                floats[i] = ints[i];
+            }
+        } else if (values instanceof double[]) {
+            double[] doubles = (double[]) values;
+            floats = new float[doubles.length];
+            for (int i = 0; i < doubles.length; i++) {
+                floats[i] = (float) doubles[i];
+            }
+        } else {
+            floats = (float[]) values;
+        }
+        return floats;
     }
     // McIDAS-V [3158] end
 

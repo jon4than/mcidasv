@@ -32,10 +32,17 @@ import visad.FlatField;
 
 import java.util.HashMap;
 
+// McIDAS-V [3158]: McV's logging
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  *
  */
 public class ReflSolzenCorr extends RangeProcessor {
+
+    // McIDAS-V [3158]: McV's logging
+    private static final Logger logger = LoggerFactory.getLogger(ReflSolzenCorr.class);
 
     ArrayAdapter solzenAdapter;
 
@@ -59,7 +66,9 @@ public class ReflSolzenCorr extends RangeProcessor {
         try {
             solzen = ((FlatField) solzenAdapter.getData(subset)).getFloats()[0];
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: McV's logging
+            //e.printStackTrace();
+            logger.error("problem getting data", e);
         }
         for (int k = 0; k < refls.length; k++) {
             float refl = refls[k];

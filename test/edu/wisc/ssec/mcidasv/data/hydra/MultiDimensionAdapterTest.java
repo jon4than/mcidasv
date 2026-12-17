@@ -40,7 +40,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import visad.FlatField;
@@ -161,7 +160,7 @@ class MultiDimensionAdapterTest {
         assertArrayEquals(expectedStridedValues(), field.getFloats(false)[0]);
     }
 
-    /** Without scale attributes there is no range processor: shorts become floats unchanged. */
+    /** Without scale attributes the range processor has nothing to apply: shorts become floats unchanged. */
     @Test
     void unscaledShortDataIsReturnedAsFloats() throws Exception {
         SwathAdapter adapter = new SwathAdapter(reader(true), metadata());
@@ -171,13 +170,8 @@ class MultiDimensionAdapterTest {
         assertArrayEquals(expectedStridedValues(), field.getFloats(false)[0]);
     }
 
-    /**
-     * Int data comes back as floats. McV's {@code makeFlatField} has no int
-     * branch (HYDRA2's has, commented out until its {@code RangeProcessor}
-     * with {@code processRange(int[])} is merged), so there is no field.
-     */
+    /** Int data comes back as floats (McV's {@code makeFlatField} returned null for it). */
     @Test
-    @Disabled("Known bug: makeFlatField returns null for int data, so getData fails")
     void intDataIsReturnedAsFloats() throws Exception {
         SwathAdapter adapter = new SwathAdapter(reader(int.class), metadata());
 

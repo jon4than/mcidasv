@@ -30,10 +30,17 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import java.util.HashMap;
 
+// McIDAS-V [3158]: McV's logging
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  *
  */
 public class RadianceToBTbyLUT extends RangeProcessor {
+
+    // McIDAS-V [3158]: McV's logging
+    private static final Logger logger = LoggerFactory.getLogger(RadianceToBTbyLUT.class);
 
     LUTtransform lutCal;
 
@@ -63,7 +70,9 @@ public class RadianceToBTbyLUT extends RangeProcessor {
         try {
             brightnessTemps = lutCal.radianceToBrightnessTemp(radiances);
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: McV's logging
+            //e.printStackTrace();
+            logger.error("Problem processing range", e);
         }
 
         return brightnessTemps;

@@ -207,8 +207,12 @@ class InMemoryReader implements MultiDimensionReader {
         return result;
     }
 
+    /** The array's type, or {@code null} if there is no such array (as {@code NetCDFFile} does). */
     @Override
     public DataType getArrayType(String name) {
+        if (!arrays.containsKey(name)) {
+            return null;
+        }
         Class<?> type = arrays.get(name).values.getClass().getComponentType();
         DataType dataType;
         if (type == float.class) {

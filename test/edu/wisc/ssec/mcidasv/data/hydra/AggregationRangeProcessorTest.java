@@ -44,9 +44,10 @@ import java.util.Locale;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import edu.wisc.ssec.mcidasv.data.QualityFlag;
 
 import ucar.ma2.DataType;
 
@@ -120,36 +121,58 @@ class AggregationRangeProcessorTest {
     }
 
     /**
-     * Unsigned bytes are widened to int before processing, but then cast to
-     * {@code byte[]} unless they are a quality flag.
+     * Unsigned bytes are widened to int before processing (McV then cast
+     * them to {@code byte[]} unless they were a quality flag).
      */
     @Test
-    @Disabled("Known bug: unsigned byte data that isn't a quality flag throws ClassCastException")
     void unsignedByteGranulesAreScaledEachWithItsOwnScale() throws Exception {
         checkEveryPixel(new Kind(DataType.BYTE, true, 200, 250, true));
     }
 
-    /** Signed types are converted to float before processing, then cast to their own type. */
+    /**
+     * A ubyte variable is unsigned even when the metadata doesn't say so:
+     * its byte {@code _FillValue} (250, stored as -6) still matches.
+     */
     @Test
-    @Disabled("Known bug: signed short data throws ClassCastException (converted to float, then cast to short[])")
+    void unsignedByteGranulesAreUnsignedWithoutTheUnsignedEntry() throws Exception {
+        checkEveryPixel(new Kind(DataType.BYTE, true, 200, 250, true), metadata(false));
+    }
+
+    /**
+     * Reading a quality flag doesn't make later reads of other arrays
+     * decode as that flag (McV remembered the last flag read in a field).
+     */
+    @Test
+    void readingAQualityFlagLeavesLaterReadsOfOtherArraysAlone() throws Exception {
+        Kind kind = new Kind(DataType.BYTE, false, 1, -5, true);
+        aggregation = aggregate(kind);
+        QualityFlag flag = new QualityFlag(0, 1, "Flag", new HashMap<>());
+        flag.setPackedName("v");
+        HashMap<String, QualityFlag> flags = new HashMap<>();
+        flags.put("Flag", flag);
+        aggregation.setQfMap(flags);
+        aggregation.getArray("Flag", new int[] {0, 0}, new int[] {LINES, X}, new int[] {1, 1}, null);
+
+        checkEveryPixelOfTheAggregation(kind, metadata(false));
+    }
+
+    /** Signed types keep their own type for processing (McV converted them to float, then cast them back). */
+    @Test
     void shortGranulesAreScaledEachWithItsOwnScale() throws Exception {
         checkEveryPixel(new Kind(DataType.SHORT, false, 1, -5, true));
     }
 
     @Test
-    @Disabled("Known bug: signed byte data throws ClassCastException (converted to float, then cast to byte[])")
     void byteGranulesAreScaledEachWithItsOwnScale() throws Exception {
         checkEveryPixel(new Kind(DataType.BYTE, false, 1, -5, true));
     }
 
     @Test
-    @Disabled("Known bug: int data is not processed, so every value is 0")
     void intGranulesAreScaledEachWithItsOwnScale() throws Exception {
         checkEveryPixel(new Kind(DataType.INT, false, 1, -5, true));
     }
 
     @Test
-    @Disabled("Known bug: double data throws ClassCastException (converted to float, then cast to double[])")
     void doubleGranulesUseTheirOwnFillValues() throws Exception {
         checkEveryPixel(new Kind(DataType.DOUBLE, false, 1, -5, false));
     }
@@ -162,6 +185,68 @@ class AggregationRangeProcessorTest {
 
         assertSame(AggregationRangeProcessor.class, processor.getClass());
         assertSame(processor, aggregation.getPreProcessor("v"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Which processor an aggregated array gets
+    // ---------------------------------------------------------------------
+
+    @Test
+    void swathAdapterRegistersAProcessorForItsArray() throws Exception {
+        aggregation = aggregate(new Kind(DataType.FLOAT, false, 1, -5, false));
+
+        new SwathAdapter(aggregation, swathMetadata("v"));
+
+        assertSame(AggregationRangeProcessor.class, aggregation.getPreProcessor("v").getClass());
+    }
+
+    /**
+     * The first processor registered for an array is kept, as in HYDRA2
+     * (McV's adapters each made one, so the last adapter's won).
+     */
+    @Test
+    void swathAdapterKeepsAProcessorAlreadyRegisteredForItsArray() throws Exception {
+        aggregation = aggregate(new Kind(DataType.FLOAT, false, 1, -5, false));
+        RangeProcessor first = RangeProcessor.createRangeProcessor(aggregation, metadata(false));
+
+        new SwathAdapter(aggregation, swathMetadata("v"));
+
+        assertSame(first, aggregation.getPreProcessor("v"));
+    }
+
+    /**
+     * Navigation passes geolocation through its own fill-only processor
+     * without registering it, so a Latitude adapter's processor (with its
+     * scale, valid range and check after scaling) stays the one its reads
+     * use. HYDRA2's float geolocation path registered it.
+     */
+    @Test
+    void navigationLeavesTheProcessorOfAGeolocationAdapterInPlace() throws Exception {
+        aggregation = aggregate(new Kind(DataType.FLOAT, false, 1, -5, false));
+        new SwathAdapter(aggregation, swathMetadata("Latitude"));
+        RangeProcessor latitudeProcessor = aggregation.getPreProcessor("Latitude");
+
+        SwathAdapter adapter = new SwathAdapter(aggregation, swathMetadata("v"));
+        HashMap<String, double[]> subset = new HashMap<>();
+        subset.put("Track", new double[] {0, GRANULES * LINES - 1, 1});
+        subset.put("XTrack", new double[] {0, X - 1, 1});
+        adapter.getData(subset);
+
+        assertSame(latitudeProcessor, aggregation.getPreProcessor("Latitude"));
+    }
+
+    /** Swath metadata for {@code arrayName}, with the geolocation of the granules. */
+    private static HashMap<String, Object> swathMetadata(String arrayName) {
+        HashMap<String, Object> metadata = new HashMap<>(SwathAdapter.getEmptyMetadataTable());
+        metadata.putAll(metadata(false));
+        metadata.put(SwathAdapter.array_name, arrayName);
+        metadata.put("lon_array_name", "Longitude");
+        metadata.put("lat_array_name", "Latitude");
+        metadata.put("Track", "Track");
+        metadata.put("XTrack", "XTrack");
+        metadata.put("geo_Track", "Track");
+        metadata.put("geo_XTrack", "XTrack");
+        return metadata;
     }
 
     /**

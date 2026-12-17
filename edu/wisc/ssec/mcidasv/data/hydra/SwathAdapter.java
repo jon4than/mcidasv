@@ -188,21 +188,12 @@ public class SwathAdapter extends GeoSfcAdapter {
                  the individual rangeProcessors are set into the aggregation reader.
          */
         try {
-            // McIDAS-V [3158] start: keep McV's logic until RangeProcessor is
-            // merged: for an aggregation, McV's RangeProcessor factory makes an
-            // AggregationRangeProcessor that registers itself with the reader,
-            // replacing any earlier one for the same array.
-            //if (!(reader instanceof GranuleAggregation)) {
-            //    RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
-            //    setRangeProcessor(rangeProcessor);
-            //} else if (((GranuleAggregation) reader).getPreProcessor(arrayName) == null) {
-            //    RangeProcessor.createRangeProcessor(reader, metadata);
-            //}
-            RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
             if (!(reader instanceof GranuleAggregation)) {
+                RangeProcessor rangeProcessor = RangeProcessor.createRangeProcessor(reader, metadata);
                 setRangeProcessor(rangeProcessor);
+            } else if (((GranuleAggregation) reader).getPreProcessor(arrayName) == null) {
+                RangeProcessor.createRangeProcessor(reader, metadata);
             }
-            // McIDAS-V [3158] end
         } catch (Exception e) {
             // McIDAS-V [3158]: log with the stack trace
             //System.out.println("RangeProcessor failed to create");

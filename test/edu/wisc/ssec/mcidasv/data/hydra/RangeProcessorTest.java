@@ -40,7 +40,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -236,13 +235,32 @@ class RangeProcessorTest {
     }
 
     /**
-     * Unsigned bytes with byte attributes, as a netCDF-4 {@code ubyte}
-     * variable has: fill 250 is stored as the byte -6. It is taken as
-     * signed, then goes through the unsigned short conversion, so it becomes
-     * 65530 and never matches.
+     * {@code SuomiNPPDataSource} gives VIIRS variables a float
+     * {@code _FillValue} list that can hold NaN. NaN matches nothing, so
+     * count 0 of unsigned data stays a value ({@code (short) NaN} is 0, so
+     * converting NaN as an unsigned short made count 0 fill).
      */
     @Test
-    @Disabled("Known bug: byte attributes of unsigned data are taken as signed, so the fill value never matches")
+    void nanFillValueOfUnsignedDataMatchesNothing() throws Exception {
+        short[] counts = {0, (short) 65535};
+        InMemoryReader reader = reader(counts);
+        reader.addAttribute(ARRAY, "_FillValue", HDFArray.make(new float[] {65535f, Float.NaN}));
+        HashMap<String, Object> metadata = metadata();
+        metadata.put("unsigned", "true");
+
+        float[] values = processor(reader, metadata).processRange(counts, null);
+
+        assertEquals(0f, values[0]);
+        assertTrue(Float.isNaN(values[1]));
+    }
+
+    /**
+     * Unsigned bytes with byte attributes, as a netCDF-4 {@code ubyte}
+     * variable has: fill 250 is stored as the byte -6. McV took it as
+     * signed, then put it through the unsigned short conversion, so it
+     * became 65530 and never matched.
+     */
+    @Test
     void unsignedByteFillValueBecomesNaN() throws Exception {
         byte[] counts = {(byte) 250, (byte) 200};
         InMemoryReader reader = reader(counts);
@@ -258,11 +276,10 @@ class RangeProcessorTest {
 
     /**
      * With the check after scaling (every {@code SuomiNPPDataSource} product),
-     * a byte {@code valid_range} of 0, 254, stored as 0, -2 and taken as
-     * signed, is swapped to -2, 0, which turns every count above 0 into NaN.
+     * a byte {@code valid_range} of 0, 254 is stored as 0, -2. McV took it as
+     * signed and swapped it to -2, 0, which turned every count above 0 into NaN.
      */
     @Test
-    @Disabled("Known bug: a byte valid_range of unsigned data is taken as signed, so nearly every value becomes NaN")
     void unsignedByteValidRangeIsCheckedAfterScaling() throws Exception {
         byte[] counts = {(byte) 200, (byte) 255};
         InMemoryReader reader = reader(counts);
@@ -285,7 +302,6 @@ class RangeProcessorTest {
 
     /** Some files store {@code valid_range} as text, for example {@code "0, 254"}. */
     @Test
-    @Disabled("Known bug: a text valid_range with two numbers throws NumberFormatException")
     void textValidRangeWithTwoNumbersIsParsed() throws Exception {
         InMemoryReader reader = reader(new float[] {50f, 300f});
         reader.addAttribute(ARRAY, "valid_range", HDFArray.make(new String[] {"0, 254"}));
@@ -299,10 +315,9 @@ class RangeProcessorTest {
     /**
      * CALIPSO files have text {@code valid_range} attributes that aren't
      * numbers, such as {@code "-90.0 ... 90.0"} and {@code "multiple points"}.
-     * There should then be no valid range, rather than no processor.
+     * There is then no valid range, rather than no processor.
      */
     @Test
-    @Disabled("Known bug: a text valid_range that isn't numbers stops the processor being made")
     void textValidRangeThatIsNotNumbersIsIgnored() throws Exception {
         InMemoryReader reader = reader(new float[] {-999f, 300f});
         reader.addAttribute(ARRAY, "_FillValue", HDFArray.make(new float[] {-999f}));
@@ -321,10 +336,9 @@ class RangeProcessorTest {
     /**
      * A variable with one scale value for all its channels, with
      * {@code multiScaleDimensionIndex} set as for MODIS L1B, read from
-     * channel 2: McV indexes the scale by the channel and runs off its end.
+     * channel 2 (McV indexed the scale by the channel and ran off its end).
      */
     @Test
-    @Disabled("Known bug: one scale value for several channels is indexed by the channel (ArrayIndexOutOfBoundsException)")
     void oneScaleValueAppliesToEveryChannel() throws Exception {
         InMemoryReader reader = reader(new short[] {3});
         scaleAndOffset(reader, 2f, 0f);
@@ -339,6 +353,29 @@ class RangeProcessorTest {
         assertEquals(6f, values[0]);
     }
 
+    /**
+     * The same for unsigned shorts (McV's path for aggregated VIIRS and ATMS
+     * data; {@code SuomiNPPDataSource} gives one scale per variable, and an
+     * ATMS channel past the first is read with its channel index) and bytes.
+     */
+    @Test
+    void oneScaleValueAppliesToEveryChannelOfUnsignedShortsAndBytes() throws Exception {
+        InMemoryReader reader = reader(new short[] {3});
+        scaleAndOffset(reader, 2f, 0f);
+        HashMap<String, Object> metadata = metadata();
+        metadata.put("multiScaleDimensionIndex", "0");
+        metadata.put("unpack", "true");
+        HashMap<String, double[]> subset = new HashMap<>();
+        subset.put(SpectrumAdapter.channelIndex_name, new double[] {5, 5, 1});
+        RangeProcessor processor = processor(reader, metadata);
+
+        float[] ushorts = processor.processRangeUshorts(new int[] {40000}, subset);
+        float[] bytes = processor.processRange(new byte[] {3}, subset);
+
+        assertEquals(80000f, ushorts[0]);
+        assertEquals(6f, bytes[0]);
+    }
+
     // ---------------------------------------------------------------------
     // The factory
     // ---------------------------------------------------------------------
@@ -351,23 +388,27 @@ class RangeProcessorTest {
     }
 
     /**
-     * Without {@code scale_name} in the metadata McV makes no processor, so
-     * the array's {@code _FillValue} (and any {@code scale_factor}) is
-     * ignored. HYDRA2 uses the convention attribute names instead.
+     * Without {@code scale_name} in the metadata the array's
+     * {@code _FillValue} and {@code valid_range} still apply (McV made no
+     * processor, so they were ignored), but a {@code scale_factor} doesn't:
+     * whether it means {@code scale * (count - offset)} or
+     * {@code count * scale + offset} depends on the product, so tables that
+     * want scaling name it. HYDRA2 scales by convention.
      */
     @Test
-    @Disabled("Known bug: without scale_name there is no range processor, so _FillValue is ignored")
-    void factoryWithoutScaleNameUsesTheConventionAttributeNames() throws Exception {
-        InMemoryReader reader = reader(new short[] {-1, 5});
+    void factoryWithoutScaleNameAppliesTheFillValueButNotTheScale() throws Exception {
+        InMemoryReader reader = reader(new short[] {-1, 5, 200});
         scaleAndOffset(reader, 2f, 0f);
         reader.addAttribute(ARRAY, "_FillValue", HDFArray.make(new short[] {-1}));
+        reader.addAttribute(ARRAY, "valid_range", HDFArray.make(new short[] {0, 100}));
         HashMap<String, Object> metadata = new HashMap<>();
         metadata.put("array_name", ARRAY);
 
-        float[] values = processor(reader, metadata).processRange(new short[] {-1, 5}, null);
+        float[] values = processor(reader, metadata).processRange(new short[] {-1, 5, 200}, null);
 
         assertTrue(Float.isNaN(values[0]));
-        assertEquals(10f, values[1]);
+        assertEquals(5f, values[1]);
+        assertTrue(Float.isNaN(values[2]));
     }
 
     @Test
@@ -436,16 +477,93 @@ class RangeProcessorTest {
         return metadata;
     }
 
+    /** HYDRA2's data sources name CloudSat reflectivity's product {@code GEOPROF}. */
+    @Test
+    void factoryMakesTheCloudSatProcessorForGEOPROF() throws Exception {
+        HashMap<String, Object> metadata = cloudSatMetadata();
+        metadata.put("product_name", "GEOPROF");
+
+        RangeProcessor processor = processor(cloudSatReader(), metadata);
+
+        assertSame(CloudSat_2B_GEOPROF_RangeProcessor.class, processor.getClass());
+    }
+
+    // ---------------------------------------------------------------------
+    // From HYDRA2
+    // ---------------------------------------------------------------------
+
+    @Test
+    void intDataIsScaledAndItsFillValueBecomesNaN() throws Exception {
+        int[] counts = {-1, 7};
+        InMemoryReader reader = reader(counts);
+        scaleAndOffset(reader, 2f, 1f);
+        reader.addAttribute(ARRAY, "_FillValue", HDFArray.make(new int[] {-1}));
+        HashMap<String, Object> metadata = metadata();
+        metadata.put("unpack", "true");
+
+        float[] values = processor(reader, metadata).processRange(counts, null);
+
+        assertTrue(Float.isNaN(values[0]));
+        assertEquals(15f, values[1]);
+    }
+
+    /** With the range check after scaling, a fill value given in scaled units is also NaN. */
+    @Test
+    void fillValueIsAlsoComparedAfterScalingWhenTheRangeCheckIs() throws Exception {
+        short[] counts = {-1998, 10};
+        InMemoryReader reader = reader(counts);
+        scaleAndOffset(reader, 0.5f, 0f);
+        reader.addAttribute(ARRAY, "_FillValue", HDFArray.make(new float[] {-999f}));
+        HashMap<String, Object> metadata = metadata();
+        metadata.put("unpack", "true");
+        metadata.put("range_check_after_scaling", "true");
+
+        float[] values = processor(reader, metadata).processRange(counts, null);
+
+        assertTrue(Float.isNaN(values[0]));
+        assertEquals(5f, values[1]);
+    }
+
+    /** A {@code valid_range} whose ends are equal says nothing, so it is ignored. */
+    @Test
+    void validRangeWithEqualEndsIsIgnored() throws Exception {
+        short[] counts = {0, 50};
+        InMemoryReader reader = reader(counts);
+        reader.addAttribute(ARRAY, "valid_range", HDFArray.make(new short[] {0, 0}));
+
+        float[] values = processor(reader, metadata()).processRange(counts, null);
+
+        assertArrayEquals(new float[] {0f, 50f}, values);
+    }
+
+    /** {@code divideByScale}: the attribute is the reciprocal of the scale. */
+    @Test
+    void divideByScaleUsesTheReciprocalOfTheScaleAttribute() throws Exception {
+        short[] counts = {10};
+        InMemoryReader reader = reader(counts);
+        scaleAndOffset(reader, 4f, 0f);
+        HashMap<String, Object> metadata = metadata();
+        metadata.put("unpack", "true");
+        metadata.put("divideByScale", "true");
+
+        float[] values = processor(reader, metadata).processRange(counts, null);
+
+        assertEquals(2.5f, values[0], TOLERANCE);
+    }
+
     // ---------------------------------------------------------------------
     // Subclasses
     // ---------------------------------------------------------------------
 
-    /** McV's named subclasses of {@link RangeProcessor}. */
+    /** The named subclasses of {@link RangeProcessor} in McV's package. */
     private static final Class<?>[] RANGE_PROCESSOR_SUBCLASSES = {
         AggregationRangeProcessor.class,
         CloudSat_2B_GEOPROF_RangeProcessor.class,
         CrIS_RangeProcessor.class,
         IASI_RangeProcessor.class,
+        IASI_L1C_AAPP_RangeProcessor.class,
+        IASI_NCDF_RangeProcessor.class,
+        MODIS_CloudMask.class,
         RadianceToBTbyLUT.class,
         ReflSolzenCorr.class,
     };

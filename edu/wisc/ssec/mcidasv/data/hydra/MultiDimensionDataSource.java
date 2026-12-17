@@ -445,7 +445,8 @@ public class MultiDimensionDataSource extends HydraDataSource {
          table.put("array_dimension_names", new String[] {"dim0", "dim1"}); 
          adapter_s[1] = new ArrayAdapter(reader, table);
          adapter_s[1].setRangeProcessor(new RangeProcessor() { // Eventually handle unit conversions better.
-              public float[] processRange(float[] fvals, Map<String, double[]> subset) {
+              @Override
+              public float[] processRange(float[] fvals, HashMap subset) {
                  for (int i=0; i<fvals.length; i++) {
                     fvals[i] *= 1000; //km -> m 
                  }
@@ -588,7 +589,8 @@ public class MultiDimensionDataSource extends HydraDataSource {
          table.put(ProfileAlongTrack.trackDim_name, "nray");
          adapter_s[1] = new ArrayAdapter(reader, table);
          adapter_s[1].setRangeProcessor(new RangeProcessor() { // need this because we don't want -9999 mapped to NaN
-              public float[] processRange(short[] svals, Map<String, double[]> subset) {
+              @Override
+              public float[] processRange(short[] svals, HashMap subset) {
                   float[] fvals = new float[svals.length];
                   for (int i=0; i<svals.length; i++) {
                      short sval = svals[i];

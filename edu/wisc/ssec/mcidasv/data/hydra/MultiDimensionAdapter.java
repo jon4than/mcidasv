@@ -213,12 +213,9 @@ public abstract class MultiDimensionAdapter {
         } else if (range instanceof double[]) {
             double[] new_range = processRange((double[]) range, subset);
             f_field = makeFlatField(domainSet, new double[][]{new_range});
-        // McIDAS-V [3158] start: McV's RangeProcessor has no int[] processRange
-        // yet; restore this with HYDRA2's RangeProcessor.
-        //} else if (range instanceof int[]) {
-        //    float[] float_range = processRange((int[]) range, subset);
-        //    f_field = makeFlatField(domainSet, new float[][]{float_range});
-        // McIDAS-V [3158] end
+        } else if (range instanceof int[]) {
+            float[] float_range = processRange((int[]) range, subset);
+            f_field = makeFlatField(domainSet, new float[][]{float_range});
         } else if (range instanceof short[]) {
             float[] float_range = processRange((short[]) range, subset);
             f_field = makeFlatField(domainSet, new float[][]{float_range});
@@ -238,18 +235,15 @@ public abstract class MultiDimensionAdapter {
         this.rangeProcessor = rangeProcessor;
     }
 
-    // McIDAS-V [3158] start: no int[] processRange until HYDRA2's RangeProcessor
-    // is merged (see makeFlatField).
-    //public float[] processRange(int[] range, Object subset) {
-    //    if (rangeProcessor == null) {
-    //        float[] f_range = new float[range.length];
-    //        for (int i = 0; i < range.length; i++) f_range[i] = (float) range[i];
-    //        return f_range;
-    //    } else {
-    //        return rangeProcessor.processRange(range, (HashMap) subset);
-    //    }
-    //}
-    // McIDAS-V [3158] end
+    public float[] processRange(int[] range, Object subset) {
+        if (rangeProcessor == null) {
+            float[] f_range = new float[range.length];
+            for (int i = 0; i < range.length; i++) f_range[i] = (float) range[i];
+            return f_range;
+        } else {
+            return rangeProcessor.processRange(range, (HashMap) subset);
+        }
+    }
 
     public float[] processRange(short[] range, Object subset) {
         if (rangeProcessor == null) {
