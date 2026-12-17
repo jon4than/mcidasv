@@ -238,8 +238,20 @@ class MultiDimensionAdapterTest {
         for (Class<?> subclass : ADAPTER_SUBCLASSES) {
             problems.addAll(shadowingProblems(MultiDimensionAdapter.class, subclass));
         }
+        problems.removeAll(INTENDED_OVERLOADS);
         assertEquals(List.of(), problems);
     }
+
+    /**
+     * Overloads that are meant to sit next to the inherited method, as
+     * {@link #shadowingProblems} describes them. HYDRA2's
+     * {@code MultiSpectralAggr.getImage(int channelIndex, HashMap)} selects
+     * by aggregated channel index, next to the inherited
+     * {@code getImage(float wavenumber, HashMap)}.
+     */
+    private static final List<String> INTENDED_OVERLOADS = List.of(
+        "MultiSpectralAggr.getImage[int, class java.util.HashMap]"
+    );
 
     /**
      * The methods of {@code subclass} that shadow an inherited method without

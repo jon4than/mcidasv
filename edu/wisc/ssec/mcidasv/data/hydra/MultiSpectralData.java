@@ -34,9 +34,17 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Date;
+// McIDAS-V [3158]: for the string comparisons and logging below
+import java.util.Objects;
 
-import edu.wisc.ssec.hydra.HyperToBroadBand;
-import edu.wisc.ssec.hydra.HyperToBroadBand.Kernel;
+// McIDAS-V [3158] start: HyperToBroadBand is in HYDRA2's UI package
+// (edu.wisc.ssec.hydra), which the reader layer can't depend on; see the
+// held-back makeConvolvedRadiances below
+//import edu.wisc.ssec.hydra.HyperToBroadBand;
+//import edu.wisc.ssec.hydra.HyperToBroadBand.Kernel;
+// McIDAS-V [3158] end
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import visad.CoordinateSystem;
 import visad.FlatField;
 import visad.FunctionType;
@@ -53,6 +61,9 @@ import visad.SetType;
 import visad.VisADException;
 
 public class MultiSpectralData extends MultiDimensionAdapter {
+
+    // McIDAS-V [3158]: SLF4J logging, as McV's version had ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(MultiSpectralData.class);
 
     GeoSfcAdapter swathAdapter = null;
     SpectrumAdapter spectrumAdapter = null;
@@ -101,8 +112,8 @@ public class MultiSpectralData extends MultiDimensionAdapter {
             try {
                 setInitialWavenumber(getWavenumberFromChannelIndex(0));
             } catch (Exception e) {
-                e.printStackTrace();
-                System.out.println("could not initialize initial wavenumber");
+                // McIDAS-V [3158]: SLF4J logging, as McV's version had ([2782])
+                logger.error("could not initialize initial wavenumber", e);
             }
         }
 
@@ -163,10 +174,16 @@ public class MultiSpectralData extends MultiDimensionAdapter {
         float[][] ll = new float[][]{{Float.NaN}, {Float.NaN}};
         if (cs != null) {
             ll = cs.toReference(new float[][]{{x_coord}, {y_coord}});
-        } else {
-            double[] loc = swathAdapter.getNavigation().getEarthLocOfDataCoord(new int[]{(int) x_coord, (int) y_coord});
-            ll[0][0] = (float) loc[0];
-            ll[1][0] = (float) loc[1];
+        // McIDAS-V [3158] start: no navigation read before an image has been
+        // read. The location only feeds the MODIS solar zenith correction,
+        // which McV doesn't apply, and getEarthLocOfDataCoord takes the pixel
+        // in the geolocation array's storage order (usually line first), not
+        // {x, y}: it read the wrong pixel, or past the end of the array.
+        //} else {
+        //    double[] loc = swathAdapter.getNavigation().getEarthLocOfDataCoord(new int[]{(int) x_coord, (int) y_coord});
+        //    ll[0][0] = (float) loc[0];
+        //    ll[1][0] = (float) loc[1];
+        // McIDAS-V [3158] end
         }
 
         FlatField spectrum = spectrumAdapter.getData(subset);
@@ -270,14 +287,17 @@ public class MultiSpectralData extends MultiDimensionAdapter {
         return swathAdapter.makeConvolvedRadiances(subset, wghts);
     }
 
-    public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
-        int loIdx = getChannelIndexFromWavenumber(wavenumL);
-        int hiIdx = getChannelIndexFromWavenumber(wavenumR);
-
-        float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
-
-        return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
-    }
+    // McIDAS-V [3158] start: held back until HyperToBroadBand's weights move
+    // out of HYDRA2's UI package (plan step 3)
+    //public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
+    //    int loIdx = getChannelIndexFromWavenumber(wavenumL);
+    //    int hiIdx = getChannelIndexFromWavenumber(wavenumR);
+    //
+    //    float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
+    //
+    //    return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
+    //}
+    // McIDAS-V [3158] end
 
     public FlatField getData(Object subset) throws Exception {
         return getImage((HashMap) subset);
@@ -296,35 +316,41 @@ public class MultiSpectralData extends MultiDimensionAdapter {
             new_image = new FlatField(new_type, image.getDomainSet());
             float[][] values = image.getFloats(false);
             float[] bt_values = values[0];
-            if (inputParamName.equals("Radiance")) {
+            // McIDAS-V [3158]: Objects.equals, as McV's version had (inputParamName may be null)
+            if (Objects.equals(inputParamName, "Radiance")) {
                 bt_values = radianceToBrightnessTemp(values[0], channel, platformName, sensorName);
             }
             new_image.setSamples(new float[][]{bt_values}, false);
         } else if (param.equals("Reflectance")) {
             FunctionType new_type = new FunctionType(f_type.getDomain(), RealType.getRealType("Reflectance"));
-            Linear2DSet dSet = (Linear2DSet) image.getDomainSet();
+            // McIDAS-V [3158] start: MODIS reflectance is kept as read, without
+            // HYDRA2's solar zenith correction (decided for the merge; McV never
+            // passes the date it needs)
+            //Linear2DSet dSet = (Linear2DSet) image.getDomainSet();
             new_image = new FlatField(new_type, image.getDomainSet());
-            if (sensorName != null && sensorName.equals("MODIS")) {
-                CoordinateSystem cs = f_type.getDomain().getCoordinateSystem();
-                Linear2DSet dset = (Linear2DSet) image.getDomainSet();
-                float[][] samples = dset.getSamples();
-                float[][] lonlat = cs.toReference(samples);
-
-                float[] refls = (image.getFloats(true))[0];
-                float[] reflCorr = reflCorrCache.get(dSet);
-                if (reflCorr == null) {
-                    reflCorr = MODIS_L1B_Utility.reflectanceCorrForSolzen(lonlat[0], lonlat[1], date);
-                    reflCorrCache.put(dSet, reflCorr);
-                }
-                for (int k = 0; k < refls.length; k++) {
-                    refls[k] *= reflCorr[k];
-                }
-                new_image.setSamples(new float[][]{refls}, false);
-            } else {
+            //if (sensorName != null && sensorName.equals("MODIS")) {
+            //    CoordinateSystem cs = f_type.getDomain().getCoordinateSystem();
+            //    Linear2DSet dset = (Linear2DSet) image.getDomainSet();
+            //    float[][] samples = dset.getSamples();
+            //    float[][] lonlat = cs.toReference(samples);
+            //
+            //    float[] refls = (image.getFloats(true))[0];
+            //    float[] reflCorr = reflCorrCache.get(dSet);
+            //    if (reflCorr == null) {
+            //        reflCorr = MODIS_L1B_Utility.reflectanceCorrForSolzen(lonlat[0], lonlat[1], date);
+            //        reflCorrCache.put(dSet, reflCorr);
+            //    }
+            //    for (int k = 0; k < refls.length; k++) {
+            //        refls[k] *= reflCorr[k];
+            //    }
+            //    new_image.setSamples(new float[][]{refls}, false);
+            //} else {
                 new_image.setSamples(image.getFloats(false), false);
-            }
+            //}
+            // McIDAS-V [3158] end
 
-            if (inputParamName.equals("Reflectance100")) {
+            // McIDAS-V [3158]: Objects.equals (inputParamName may be null)
+            if (Objects.equals(inputParamName, "Reflectance100")) {
                 new_image = (FlatField) new_image.divide(new Real(100));
             }
         } else {
@@ -356,7 +382,8 @@ public class MultiSpectralData extends MultiDimensionAdapter {
             float[][] channels = ((SampledSet) spectrum.getDomainSet()).getSamples(false);
             float[][] values = spectrum.getFloats(false);
             float[] bt_values = values[0];
-            if (inputParamName.equals("Radiance")) {
+            // McIDAS-V [3158]: Objects.equals, as McV's version had (inputParamName may be null)
+            if (Objects.equals(inputParamName, "Radiance")) {
                 bt_values = radianceToBrightnessTempSpectrum(values[0], channels[0], platformName, sensorName);
             }
             new_spectrum = new FlatField(new_type, spectrum.getDomainSet());
@@ -364,14 +391,17 @@ public class MultiSpectralData extends MultiDimensionAdapter {
         } else if (param.equals("Reflectance")) {
             FunctionType new_type = new FunctionType(f_type.getDomain(), RealType.getRealType("Reflectance"));
             new_spectrum = new FlatField(new_type, spectrum.getDomainSet());
-            if (sensorName != null && sensorName.equals("MODIS")) {
-                float[] refls = (spectrum.getFloats(true))[0];
-                refls = MODIS_L1B_Utility.reflectanceCorrForSolzen(refls, lon, lat, date);
-                new_spectrum.setSamples(new float[][]{refls}, false);
-            } else {
+            // McIDAS-V [3158] start: MODIS reflectance kept as read (see convertImage)
+            //if (sensorName != null && sensorName.equals("MODIS")) {
+            //    float[] refls = (spectrum.getFloats(true))[0];
+            //    refls = MODIS_L1B_Utility.reflectanceCorrForSolzen(refls, lon, lat, date);
+            //    new_spectrum.setSamples(new float[][]{refls}, false);
+            //} else {
                 new_spectrum.setSamples(spectrum.getFloats(false), false);
-            }
-            if (inputParamName.equals("Reflectance100")) {
+            //}
+            // McIDAS-V [3158] end
+            // McIDAS-V [3158]: Objects.equals (inputParamName may be null)
+            if (Objects.equals(inputParamName, "Reflectance100")) {
                 new_spectrum = (FlatField) new_spectrum.divide(new Real(100));
             }
         } else {
@@ -391,6 +421,23 @@ public class MultiSpectralData extends MultiDimensionAdapter {
     public String getParameter() {
         return paramName;
     }
+
+    // McIDAS-V [3158] start: McV's accessors (MultiSpectralDataSource sets
+    // the parameter of AIRS radiance choices)
+    /**
+     * @return the paramName
+     */
+    public String getParamName() {
+        return paramName;
+    }
+
+    /**
+     * @param paramName the paramName to set
+     */
+    public void setParamName(String paramName) {
+        this.paramName = paramName;
+    }
+    // McIDAS-V [3158] end
 
     public String getName() {
         return name;
@@ -891,7 +938,9 @@ public class MultiSpectralData extends MultiDimensionAdapter {
 
         if (sensorName == null) {
             new_values = radianceToBrightnessTemp(values, channelValue);
-        } else if (sensorName == "MODIS") {
+        // McIDAS-V [3158]: Objects.equals, as McV's version had; == only
+        // worked when the caller passed an interned literal
+        } else if (Objects.equals(sensorName, "MODIS")) {
             int channelIndex = spectrumAdapter.getChannelIndexFromWavenumber(channelValue);
             int band_number = MODIS_L1B_Utility.emissive_indexToBandNumber(channelIndex);
             new_values = MODIS_L1B_Utility.modis_radiance_to_brightnessTemp(platformName, band_number, values);
@@ -932,7 +981,9 @@ public class MultiSpectralData extends MultiDimensionAdapter {
 
         if (sensorName == null) {
             new_values = radianceToBrightnessTempSpectrum(values, channelValues);
-        } else if (sensorName == "MODIS") {
+        // McIDAS-V [3158]: Objects.equals, as McV's version had; == only
+        // worked when the caller passed an interned literal
+        } else if (Objects.equals(sensorName, "MODIS")) {
             new_values = new float[values.length];
             for (int k = 0; k < new_values.length; k++) {
                 int channelIndex = spectrumAdapter.getChannelIndexFromWavenumber(channelValues[k]);

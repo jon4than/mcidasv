@@ -463,11 +463,11 @@ class MultiSpectralDataTest {
     }
 
     /**
-     * The spectrum is reordered in place, so a value moved to an earlier
-     * slot overwrites one not yet read: here 1000's value is replaced by
-     * 900's. HYDRA2 sorts into a new array.
+     * Regression test for [3158]: McV's version reordered the spectrum in
+     * place, so a value moved to an earlier slot overwrote one not yet read
+     * (here 1000's value was replaced by 900's). HYDRA2's sorts into a new
+     * array.
      */
-    @Disabled("Known bug: an aggregated spectrum with interleaved wavenumbers repeats values")
     @Test
     void aggregationSpectrumIsInWavenumberOrder() throws Exception {
         MultiSpectralAggr aggr = interleavedAggregation();

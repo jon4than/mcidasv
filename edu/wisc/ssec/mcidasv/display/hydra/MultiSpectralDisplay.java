@@ -176,7 +176,7 @@ public class MultiSpectralDisplay implements DisplayListener {
                         select = (MultiDimensionSubset) table.get(key);
                     }
                 }
-                Map<String, double[]> subset = select.getSubset();
+                HashMap<String, double[]> subset = select.getSubset();
                 image = data.getImage(waveNumber, subset);
                 image = changeRangeType(image, uniqueRangeType);
             }
@@ -199,7 +199,7 @@ public class MultiSpectralDisplay implements DisplayListener {
                     select = (MultiDimensionSubset) table.get(key);
                 }
             }
-            Map<String, double[]> subset = select.getSubset();
+            HashMap<String, double[]> subset = select.getSubset();
             imageData = data.getImage(channel, subset);
             uniqueRangeType = RealType.getRealType(rangeType.getName()+"_"+cnt++);
             imageData = changeRangeType(imageData, uniqueRangeType);

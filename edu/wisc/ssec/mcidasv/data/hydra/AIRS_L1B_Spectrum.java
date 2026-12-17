@@ -41,6 +41,11 @@ public class AIRS_L1B_Spectrum extends SpectrumAdapter {
     float[] srf_centroid_freq;
     int[] radiance_quality;
 
+    // McIDAS-V [3158] start: McV's limits for invalid AIRS radiances ([2382])
+    private static final float AIRS_VALID_MIN = 0.0f;
+    private static final float AIRS_MISSING_VALUE = -9999.0f;
+    // McIDAS-V [3158] end
+
     public AIRS_L1B_Spectrum(MultiDimensionReader reader, HashMap metadata) {
         super(reader, metadata);
     }
@@ -74,19 +79,37 @@ public class AIRS_L1B_Spectrum extends SpectrumAdapter {
         return srf_centroid_freq;
     }
 
+    @Override // McIDAS-V [3158]: as McV's version had
     public float[] processRange(float[] range, Object subset) {
         for (int k = 0; k < numChannels; k++) {
             if (radiance_quality[k] != 0) range[k] = Float.NaN;
         }
         float[] new_range = sortRange(range);
+
+        // McIDAS-V [3158] start: TJJ Jul 2016, Patch for Inq #2382
+        for (int k = 0; k < new_range.length; k++) {
+            if ((new_range[k] < AIRS_VALID_MIN) || (new_range[k] == AIRS_MISSING_VALUE)) {
+                new_range[k] = Float.NaN;
+            }
+        }
+        // McIDAS-V [3158] end
         return new_range;
     }
 
+    @Override // McIDAS-V [3158]: as McV's version had
     public double[] processRange(double[] range, Object subset) {
         for (int k = 0; k < numChannels; k++) {
             if (radiance_quality[k] != 0) range[k] = Double.NaN;
         }
         double[] new_range = sortRange(range);
+
+        // McIDAS-V [3158] start: TJJ Jul 2016, Patch for Inq #2382
+        for (int k = 0; k < new_range.length; k++) {
+            if ((new_range[k] < AIRS_VALID_MIN) || (new_range[k] == AIRS_MISSING_VALUE)) {
+                new_range[k] = Double.NaN;
+            }
+        }
+        // McIDAS-V [3158] end
         return new_range;
     }
 

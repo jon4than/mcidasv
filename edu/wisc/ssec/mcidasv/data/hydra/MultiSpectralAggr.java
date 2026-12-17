@@ -28,7 +28,9 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import edu.wisc.ssec.hydra.HyperToBroadBand;
+// McIDAS-V [3158]: HyperToBroadBand is in HYDRA2's UI package; see the
+// held-back makeConvolvedRadiances below
+//import edu.wisc.ssec.hydra.HyperToBroadBand;
 import visad.FlatField;
 import visad.SampledSet;
 import visad.RealTuple;
@@ -114,6 +116,10 @@ public class MultiSpectralAggr extends MultiSpectralData {
         SpectrumAdapter specAdapt = adapters[0].spectrumAdapter;
         aggrDomain = new Gridded1DSet(specAdapt.getDomainSet().getType(),
                 new float[][]{aggrSamples}, aggrSamples.length);
+
+        // McIDAS-V [3158]: McV starts at the lowest wavenumber of all parts
+        // (HYDRA2 keeps MultiSpectralData's default, 919.5)
+        init_wavenumber = getWavenumberFromChannelIndex(0);
     }
 
     public FlatField getSpectrum(int[] coords) throws Exception {
@@ -181,11 +187,22 @@ public class MultiSpectralAggr extends MultiSpectralData {
 
     public FlatField getImage(float channel, HashMap subset) throws Exception {
         int channelIndex = aggrDomain.valueToIndex(new float[][]{{channel}})[0];
+        // McIDAS-V [3158] start: McV's fallback ([2780]): a wavenumber outside
+        // the domain (or NaN) gives -1; use the channel in the middle instead
+        if (channelIndex == -1) {
+            channelIndex = sort_indexes.length >> 1;
+        }
+        // McIDAS-V [3158] end
         return getImage(channelIndex, subset);
     }
 
     public FlatField getImage(float channel, HashMap subset, String param) throws Exception {
         int channelIndex = aggrDomain.valueToIndex(new float[][]{{channel}})[0];
+        // McIDAS-V [3158] start: same fallback as getImage(float, HashMap) ([2780])
+        if (channelIndex == -1) {
+            channelIndex = sort_indexes.length >> 1;
+        }
+        // McIDAS-V [3158] end
         return getImage(channelIndex, subset, param);
     }
 
@@ -235,14 +252,17 @@ public class MultiSpectralAggr extends MultiSpectralData {
         return image;
     }
 
-    public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, HyperToBroadBand.Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
-        int loIdx = getChannelIndexFromWavenumber(wavenumL);
-        int hiIdx = getChannelIndexFromWavenumber(wavenumR);
-
-        float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
-
-        return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
-    }
+    // McIDAS-V [3158] start: held back until HyperToBroadBand's weights move
+    // out of HYDRA2's UI package (plan step 3)
+    //public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, HyperToBroadBand.Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
+    //    int loIdx = getChannelIndexFromWavenumber(wavenumL);
+    //    int hiIdx = getChannelIndexFromWavenumber(wavenumR);
+    //
+    //    float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
+    //
+    //    return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
+    //}
+    // McIDAS-V [3158] end
 
     public FlatField makeConvolvedRadiances(int[] channelIndexRange, HashMap subset, float[] wghts)
             throws Exception {

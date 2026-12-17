@@ -387,7 +387,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
          multiSpectData.setInitialWavenumber(11.0f);
          defaultSubset = multiSpectData.getDefaultSubset();
 
-         previewImage = multiSpectData.getImage(defaultSubset);
+         previewImage = multiSpectData.getImage(asHashMap(defaultSubset));
          multiSpectData_s.add(multiSpectData);
 
          //--- aggregate reflective bands
@@ -567,7 +567,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
          multiSpectData.setInitialWavenumber(0.650f);
          multiSpectData.setDataRange(new float[] {0f, 0.8f});
          defaultSubset = multiSpectData.getDefaultSubset();
-         previewImage = multiSpectData.getImage(defaultSubset);
+         previewImage = multiSpectData.getImage(asHashMap(defaultSubset));
          multiSpectData_s.add(multiSpectData);
 
          DataCategory.createCategory("MultiSpectral");
@@ -675,7 +675,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
          multiSpectData_s.add(aggr);
          multiSpectData = aggr;
          defaultSubset = aggr.getDefaultSubset();
-         previewImage = aggr.getImage(defaultSubset);
+         previewImage = aggr.getImage(asHashMap(defaultSubset));
 
          DataCategory.createCategory("MultiSpectral");
          categories = DataCategory.parseCategories("MultiSpectral;MultiSpectral;IMAGE");
@@ -790,7 +790,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
          multiSpectData = aggr;
          multiSpectData_s.add(aggr);
          defaultSubset = aggr.getDefaultSubset();
-         previewImage = aggr.getImage(defaultSubset);
+         previewImage = aggr.getImage(asHashMap(defaultSubset));
 
          //- now do the reflective bands
          swthTable.put("array_name", "refl_0_65um_nom");
@@ -972,11 +972,32 @@ public class MultiSpectralDataSource extends HydraDataSource {
     }
    */
 
+    /**
+     * The subset as a {@code HashMap}, which HYDRA2's spectral classes take
+     * [3158]. McV's subsets are {@code HashMap}s already (they come from
+     * {@code getDefaultSubset} and {@code MultiDimensionSubset.getSubset}),
+     * so it is cast, not copied: {@code SwathAdapter.makeDomain} writes the
+     * rounded subset back into the caller's map. Any other {@code Map} is
+     * copied.
+     *
+     * @param subset Subset to pass on.
+     * @return {@code subset} itself when it is a {@code HashMap}, otherwise
+     * a {@code HashMap} copy of it.
+     */
+    private static HashMap<String, double[]> asHashMap(Map<String, double[]> subset) {
+        if (subset instanceof HashMap) {
+            HashMap<String, double[]> sameMap = (HashMap<String, double[]>) subset;
+            return sameMap;
+        }
+        HashMap<String, double[]> copy = new HashMap<>(subset);
+        return copy;
+    }
+
     public synchronized Data getData(String name, Map<String, double[]> subset) throws VisADException, RemoteException {
       MultiSpectralData msd =  getMultiSpectralData(name);
       Data data = null;
       try {
-        data = msd.getImage(subset);
+        data = msd.getImage(asHashMap(subset));
       } catch (Exception e) {
         logger.error("Problem getting data", e);
       }
@@ -1070,7 +1091,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
             if (subset != null) {
               MultiSpectralData multiSpectData = getMultiSpectralData(dataChoice);
               if (multiSpectData != null) {
-                data = multiSpectData.getImage(subset);
+                data = multiSpectData.getImage(asHashMap(subset));
                 data = applyProperties(data, requestProperties, subset);
               }
             }
@@ -1083,7 +1104,7 @@ public class MultiSpectralDataSource extends HydraDataSource {
     public MapProjection getDataProjection(Map<String, double[]> subset) {
       MapProjection mp = null;
       try {
-        Rectangle2D rect =  multiSpectData.getLonLatBoundingBox(subset);
+        Rectangle2D rect =  multiSpectData.getLonLatBoundingBox(asHashMap(subset));
         mp = new LambertAEA(rect);
       }
       catch (Exception e) {

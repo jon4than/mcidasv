@@ -31,6 +31,12 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+// McIDAS-V [3158] start: SLF4J logging ([2782]) and the invalid wavenumber dialog ([1098])
+import javax.swing.JOptionPane;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+// McIDAS-V [3158] end
 import visad.FunctionType;
 import visad.Gridded1DSet;
 import visad.QuickSort;
@@ -42,6 +48,9 @@ import visad.SingletonSet;
 import visad.VisADException;
 
 public class SpectrumAdapter extends MultiDimensionAdapter {
+
+    // McIDAS-V [3158]: SLF4J logging, as McV's version had ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(SpectrumAdapter.class);
 
     public static String channels_name = "Channels";
     public static String channelIndex_name = "channelIndex";
@@ -139,8 +148,8 @@ public class SpectrumAdapter extends MultiDimensionAdapter {
             rangeType = makeSpectrumRangeType();
             spectrumType = new FunctionType(channelRealType, spectrumRangeType);
         } catch (Exception e) {
-            e.printStackTrace();
-            System.out.println("cannot create spectrum domain");
+            // McIDAS-V [3158]: SLF4J logging, as McV's version had ([2782])
+            logger.error("Cannot create spectrum domain", e);
         }
 
     }
@@ -264,12 +273,27 @@ public class SpectrumAdapter extends MultiDimensionAdapter {
     }
 
     public int getChannelIndexFromWavenumber(float wavenumber) throws VisADException {
-        int idx = (domainSet.valueToIndex(new float[][]{{wavenumber}}))[0];
-        idx = channel_sort[idx];
-        if (channelIndices != null) {
-            idx = channelIndices[idx];
+        // McIDAS-V [3158] start: McV's message and dialog for a wavenumber
+        // outside the sensor's range ([1098]); valueToIndex gives -1 for it
+        try {
+            int idx = (domainSet.valueToIndex(new float[][]{{wavenumber}}))[0];
+            idx = channel_sort[idx];
+            if (channelIndices != null) {
+                idx = channelIndices[idx];
+            }
+            return idx;
+        } catch (ArrayIndexOutOfBoundsException e) {
+            // fall back to the channel in the middle of the sorted list
+            int middle = channel_sort[channel_sort.length >> 1];
+            if (channelIndices != null) {
+                middle = channelIndices[middle];
+            }
+            String errorMessage = "Invalid wavenumber: must be between the valid range for this sensor: [" + domainSet.getLow()[0] + ", " + domainSet.getHi()[0] + "].";
+            logger.error(errorMessage + " Index cannot be found. Passing " + middle + " as the value.");
+            JOptionPane.showMessageDialog(null, errorMessage, "Invalid Wavenumber", JOptionPane.ERROR_MESSAGE);
+            return middle;
         }
-        return idx;
+        // McIDAS-V [3158] end
     }
 
     public float getWavenumberFromChannelIndex(int index) throws VisADException {

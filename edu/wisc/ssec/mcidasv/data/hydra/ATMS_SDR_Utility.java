@@ -90,8 +90,13 @@ public class ATMS_SDR_Utility {
     }
 
     static float[] readValues(String filename) throws IOException {
-        Object obj = new Object();
-        InputStream ios = obj.getClass().getResourceAsStream(filename);
+        // McIDAS-V [3158] start: look the file up through this class; through
+        // java.lang.Object it is searched for in java.base only on Java 9+, and
+        // is never found (HYDRA2's ATMS reads failed in McV for this reason)
+        //Object obj = new Object();
+        //InputStream ios = obj.getClass().getResourceAsStream(filename);
+        InputStream ios = ATMS_SDR_Utility.class.getResourceAsStream(filename);
+        // McIDAS-V [3158] end
         BufferedReader ancillaryReader = new BufferedReader(new InputStreamReader(ios));
 
         float[] values = new float[96];
