@@ -1336,38 +1336,35 @@ class IASI_NCDF_RangeProcessor extends RangeProcessor {
 
 }
 
-// McIDAS-V [3158] start: McV's CrIS_RangeProcessor.java until the CrIS
-// group is merged (McV's assumes the whole swath width)
-//class CrIS_RangeProcessor extends RangeProcessor {
-//    RangeProcessor rangeProcessor = null;
-//
-//    public CrIS_RangeProcessor() throws Exception {
-//        super();
-//    }
-//
-//    public CrIS_RangeProcessor(RangeProcessor rangeProcessor) throws Exception {
-//        super();
-//        this.rangeProcessor = rangeProcessor;
-//    }
-//
-//    public float[] processRange(float[] values, HashMap subset) {
-//        if (rangeProcessor != null) {
-//            values = rangeProcessor.processRange(values, null);
-//        }
-//
-//        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
-//        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
-//
-//        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
-//        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
-//
-//        values = CrIS_SDR_Utility.psuedoScanReorder(values, numElems * 3, numLines * 3);
-//
-//        return values;
-//    }
-//
-//}
-// McIDAS-V [3158] end
+class CrIS_RangeProcessor extends RangeProcessor {
+    RangeProcessor rangeProcessor = null;
+
+    public CrIS_RangeProcessor() throws Exception {
+        super();
+    }
+
+    public CrIS_RangeProcessor(RangeProcessor rangeProcessor) throws Exception {
+        super();
+        this.rangeProcessor = rangeProcessor;
+    }
+
+    public float[] processRange(float[] values, HashMap subset) {
+        if (rangeProcessor != null) {
+            values = rangeProcessor.processRange(values, null);
+        }
+
+        double[] track_coords = (double[]) subset.get(SwathAdapter.track_name);
+        double[] xtrack_coords = (double[]) subset.get(SwathAdapter.xtrack_name);
+
+        int numElems = ((int) (xtrack_coords[1] - xtrack_coords[0]) + 1);
+        int numLines = ((int) (track_coords[1] - track_coords[0]) + 1);
+
+        values = CrIS_SDR_Utility.psuedoScanReorder(values, numElems * 3, numLines * 3);
+
+        return values;
+    }
+
+}
 
 class IASI_L1C_AAPP_RangeProcessor extends RangeProcessor {
     RangeProcessor rangeProcessor = null;
