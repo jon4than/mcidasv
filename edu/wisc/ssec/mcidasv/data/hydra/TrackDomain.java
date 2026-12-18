@@ -37,8 +37,14 @@ import visad.RealTupleType;
 import visad.VisADException;
 import visad.Set;
 
+// McIDAS-V [3158]: SLF4J logging ([2782])
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 public class TrackDomain extends MultiDimensionAdapter {
+    // McIDAS-V [3158]: SLF4J logging ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(TrackDomain.class);
     RealTupleType domainType;
     ArrayAdapter lonAdapter;
     ArrayAdapter latAdapter;
@@ -94,16 +100,21 @@ public class TrackDomain extends MultiDimensionAdapter {
                 altValues = (altAdapter.getData(subset).getFloats())[0];
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: SLF4J logging ([2782])
+            //e.printStackTrace();
+            logger.error("problem getting data", e);
             return null;
         }
 
         Set set = null;
 
         if (altAdapter != null) {
-            for (int k = 0; k < altValues.length; k++) {
-                altValues[k] *= 1000.0;
-            }
+            // McIDAS-V [3158]: don't convert km to m here (Tom Rink's b8dff9121). McV's data source
+            // gives the altitude adapter its own RangeProcessor that already does, so this made
+            // CALIPSO track altitudes 1000 times too high.
+            //for (int k = 0; k < altValues.length; k++) {
+            //    altValues[k] *= 1000.0;
+            //}
             set = new Gridded3DSet(domainType, new float[][]{lonValues, latValues, altValues}, lonValues.length);
         } else {
             set = new Gridded2DSet(domainType, new float[][]{lonValues, latValues}, lonValues.length);

@@ -35,6 +35,11 @@ import visad.RealTupleType;
 import visad.RealType;
 import visad.Gridded3DSet;
 
+// McIDAS-V [3158]: for the double lon/lat path in makeDomain
+import ucar.ma2.DataType;
+import visad.Gridded3DDoubleSet;
+import visad.GriddedSet;
+
 
 public class ProfileAlongTrack3D extends MultiDimensionAdapter {
 
@@ -103,10 +108,12 @@ public class ProfileAlongTrack3D extends MultiDimensionAdapter {
             stride[0] = (int) track_coords[2];
         }
 
-        if (reader.getArrayType(lonArrayName) == Float.TYPE) {
-            lonValues = reader.getFloatArray(lonArrayName, start, count, stride);
-            latValues = reader.getFloatArray(latArrayName, start, count, stride);
-        }
+        // McIDAS-V [3158]: read below, by type: McV's readers give netCDF-Java's DataType, not
+        // a Class, and lon/lat may be double (HSRL)
+        //if (reader.getArrayType(lonArrayName) == Float.TYPE) {
+        //    lonValues = reader.getFloatArray(lonArrayName, start, count, stride);
+        //    latValues = reader.getFloatArray(latArrayName, start, count, stride);
+        //}
 
         int vert_len = (int) ((vert_coords[1] - vert_coords[0]) / vert_coords[2] + 1f);
         int track_len = count[track_idx];
@@ -116,10 +123,36 @@ public class ProfileAlongTrack3D extends MultiDimensionAdapter {
             altitudes[k] = vertLocs[(int) vert_coords[0] + k * ((int) vert_coords[2])];
         }
 
-        float[][] alt_lon_lat = new float[3][vert_len * track_len];
-        oneD_threeDfill(lonValues, latValues, track_len, altitudes, vert_len, alt_lon_lat);
+        // McIDAS-V [3158] start: McV's double lon/lat path (Tom Rink's 10fd49644, for HSRL's double
+        // gps_lon and gps_lat), which keeps the positions in doubles; float lon/lat as HYDRA2 does.
+        // Other types give no domain, as in McV.
+        //float[][] alt_lon_lat = new float[3][vert_len * track_len];
+        //oneD_threeDfill(lonValues, latValues, track_len, altitudes, vert_len, alt_lon_lat);
+        //
+        //return new Gridded3DSet(domain3D, alt_lon_lat, vert_len, track_len);
+        GriddedSet domainSet = null;
+        DataType lonType = reader.getArrayType(lonArrayName);
 
-        return new Gridded3DSet(domain3D, alt_lon_lat, vert_len, track_len);
+        if (lonType == DataType.FLOAT) {
+            lonValues = reader.getFloatArray(lonArrayName, start, count, stride);
+            latValues = reader.getFloatArray(latArrayName, start, count, stride);
+            float[][] alt_lon_lat = new float[3][vert_len * track_len];
+            oneD_threeDfill(lonValues, latValues, track_len, altitudes, vert_len, alt_lon_lat);
+            domainSet = new Gridded3DSet(domain3D, alt_lon_lat, vert_len, track_len);
+        } else if (lonType == DataType.DOUBLE) {
+            double[] lonDoubles = reader.getDoubleArray(lonArrayName, start, count, stride);
+            double[] latDoubles = reader.getDoubleArray(latArrayName, start, count, stride);
+            double[] altDoubles = new double[altitudes.length];
+            for (int k = 0; k < altitudes.length; k++) {
+                altDoubles[k] = altitudes[k];
+            }
+            double[][] alt_lon_lat = new double[3][vert_len * track_len];
+            oneD_threeDfillDbl(lonDoubles, latDoubles, track_len, altDoubles, vert_len, alt_lon_lat);
+            domainSet = new Gridded3DDoubleSet(domain3D, alt_lon_lat, vert_len, track_len);
+        }
+
+        return domainSet;
+        // McIDAS-V [3158] end
     }
 
 
@@ -150,5 +183,22 @@ public class ProfileAlongTrack3D extends MultiDimensionAdapter {
             }
         }
     }
+
+    // McIDAS-V [3158] start: oneD_threeDfill for double positions (McV's double lon/lat path).
+    // b and c hold a longitude and latitude per profile (leny profiles), a the altitude of each of
+    // the lenx bins. abc gets longitude, latitude and altitude for every bin of every profile,
+    // bins varying fastest: bin j of profile i is at i * lenx + j.
+    public static void oneD_threeDfillDbl(double[] b, double[] c, int leny, double[] a, int lenx, double[][] abc) {
+        int cnt = 0;
+        for (int i = 0; i < leny; i++) {
+            for (int j = 0; j < lenx; j++) {
+                abc[0][cnt] = b[i];
+                abc[1][cnt] = c[i];
+                abc[2][cnt] = a[j];
+                cnt++;
+            }
+        }
+    }
+    // McIDAS-V [3158] end
 
 }

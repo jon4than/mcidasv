@@ -37,8 +37,14 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 
+// McIDAS-V [3158]: SLF4J logging ([2782])
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 public class CloudSat2D extends ProfileAlongTrack {
+    // McIDAS-V [3158]: SLF4J logging ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(CloudSat2D.class);
 
     public CloudSat2D() {
     }
@@ -71,7 +77,9 @@ public class CloudSat2D extends ProfileAlongTrack {
             }
             ios.close();
         } catch (Exception e) {
-            System.out.println("fail on ancillary file read: " + propertyFileName);
+            // McIDAS-V [3158]: SLF4J logging ([2782])
+            //System.out.println("fail on ancillary file read: " + propertyFileName);
+            logger.error("fail on ancillary file read: " + propertyFileName, e);
         }
         return altitude;
     }

@@ -41,8 +41,14 @@ import visad.FunctionType;
 
 import java.util.HashMap;
 
+// McIDAS-V [3158]: SLF4J logging ([2782])
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 public class ArrayAdapter extends MultiDimensionAdapter {
+    // McIDAS-V [3158]: SLF4J logging ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(ArrayAdapter.class);
 
     RealTupleType domainType;
     FunctionType ftype;
@@ -84,7 +90,9 @@ public class ArrayAdapter extends MultiDimensionAdapter {
             }
 
         } catch (Exception e) {
-            e.printStackTrace();
+            // McIDAS-V [3158]: SLF4J logging ([2782])
+            //e.printStackTrace();
+            logger.error("problem initializing array adapter", e);
         }
     }
 

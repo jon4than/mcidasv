@@ -38,7 +38,14 @@ import visad.SetType;
 import visad.VisADException;
 import visad.Set;
 
+// McIDAS-V [3158]: SLF4J logging ([2782])
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class TrackAdapter extends MultiDimensionAdapter {
+    // McIDAS-V [3158]: SLF4J logging ([2782])
+    private static final Logger logger = LoggerFactory.getLogger(TrackAdapter.class);
+
     RealTupleType domainType;
     ArrayAdapter rngAdapter;
     TrackDomain trackDomain;
@@ -61,23 +68,27 @@ public class TrackAdapter extends MultiDimensionAdapter {
 
     public FlatField getData(Object subset) throws VisADException, RemoteException {
 
-        float[] rngValues = null;
-
-        Set set = trackDomain.makeDomain(subset);
-
-        domainType = ((SetType) set.getType()).getDomain();
-
+        // McIDAS-V [3158] start: McV's error handling. TrackDomain.makeDomain returns null when it
+        // can't read the track, which HYDRA2's code dereferenced (NullPointerException); log any
+        // failure and return null instead ([2782] for the logging).
         try {
+            float[] rngValues = null;
+
+            Set set = trackDomain.makeDomain(subset);
+
+            domainType = ((SetType) set.getType()).getDomain();
+
             rngValues = (rngAdapter.getData(subset).getFloats())[0];
+
+            FlatField field = new FlatField(new FunctionType(domainType, rngAdapter.getMathType().getRange()), set);
+            field.setSamples(new float[][]{rngValues}, false);
+
+            return field;
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("Problem getting data", e);
             return null;
         }
-
-        FlatField field = new FlatField(new FunctionType(domainType, rngAdapter.getMathType().getRange()), set);
-        field.setSamples(new float[][]{rngValues}, false);
-
-        return field;
+        // McIDAS-V [3158] end
     }
 
     public void setName(String name) {
