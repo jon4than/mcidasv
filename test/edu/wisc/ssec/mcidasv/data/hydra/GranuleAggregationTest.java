@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -45,12 +46,16 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import edu.wisc.ssec.mcidasv.data.QualityFlag;
 
+import ucar.ma2.ArrayDouble;
 import ucar.ma2.ArrayFloat;
+import ucar.ma2.ArrayInt;
+import ucar.ma2.ArrayShort;
 import ucar.ma2.DataType;
 import ucar.nc2.Attribute;
 import ucar.nc2.write.NetcdfFormatWriter;
@@ -77,6 +82,12 @@ import ucar.nc2.write.NetcdfFormatWriter;
  *       fill in granule 1 only;</li>
  *   <li>{@code profile(Level, XTrack)}, in the product list but not on the
  *       swath dimensions;</li>
+ *   <li>{@code lonInt(Track, XTrack)}, int, {@value #INT_BASE} plus the
+ *       {@code data} value: too large for a float to hold exactly, like
+ *       scaled-integer geolocation (EUMETSAT IASI netCDF);</li>
+ *   <li>{@code height(Track, XTrack)}, double, the {@code data} value plus
+ *       {@value #DOUBLE_FRACTION}, which a float can't hold either;</li>
+ *   <li>{@code counts(Track, XTrack)}, short, the {@code data} value;</li>
  *   <li>{@code unlisted(Track, XTrack)}, not in the product list.</li>
  * </ul>
  */
@@ -91,8 +102,14 @@ class GranuleAggregationTest {
     /** Value of every {@code marked} element; it is the fill value of granule 1 only. */
     private static final float MARKED_VALUE = -1001.0f;
 
+    /** Added to the {@code data} value to make {@code lonInt}. */
+    private static final int INT_BASE = 100_000_001;
+
+    /** Added to the {@code data} value to make {@code height}. */
+    private static final double DOUBLE_FRACTION = 0.123456789;
+
     private static final Set<String> PRODUCTS =
-        new HashSet<>(Arrays.asList("data", "Latitude", "marked", "profile"));
+        new HashSet<>(Arrays.asList("data", "Latitude", "marked", "profile", "lonInt", "height", "counts"));
 
     /** No lines are fill scans. */
     private static final int[][] NO_FILL = null;
@@ -340,6 +357,87 @@ class GranuleAggregationTest {
     }
 
     // ---------------------------------------------------------------------
+    // Typed getters
+    // ---------------------------------------------------------------------
+
+    @Test
+    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
+    void intArrayIsReadExactlyAsStoredAcrossGranules() throws Exception {
+        aggregation = aggregate(new int[] {5, 5, 5}, NO_FILL, false);
+        // lines 1, 4, 7, 10, 13: across both granule boundaries
+        int[] lines = {1, 4, 7, 10, 13};
+        int[] values = aggregation.getIntArray("lonInt", new int[] {1, 0}, new int[] {5, X}, new int[] {3, 1});
+        assertArrayEquals(expectedInts(lines), values);
+    }
+
+    @Test
+    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
+    void intArrayIsReadExactlyAsStoredWithFillScansCut() throws Exception {
+        int[] lengths = {6, 6};
+        int[][] fill = {{2, 3}, {}};
+        aggregation = aggregate(lengths, fill, true);
+        // the 10 lines left after cutting lines 2 and 3 of granule 0
+        int[] keptLines = {0, 1, 4, 5, 6, 7, 8, 9, 10, 11};
+        int[] values = aggregation.getIntArray("lonInt", new int[] {0, 0}, new int[] {10, X}, new int[] {1, 1});
+        assertArrayEquals(expectedInts(keptLines), values);
+    }
+
+    @Test
+    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
+    void doubleArrayIsReadExactlyAsStored() throws Exception {
+        aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
+        double[] values = aggregation.getDoubleArray("height", new int[] {2, 0}, new int[] {4, X}, new int[] {1, 1});
+        int[] lines = {2, 3, 4, 5};
+        double[] expected = new double[lines.length * X];
+        for (int i = 0; i < lines.length; i++) {
+            for (int col = 0; col < X; col++) {
+                expected[i * X + col] = 100 * lines[i] + col + DOUBLE_FRACTION;
+            }
+        }
+        assertArrayEquals(expected, values);
+    }
+
+    @Test
+    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
+    void shortArrayIsReadAsStored() throws Exception {
+        aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
+        short[] values = aggregation.getShortArray("counts", new int[] {3, 0}, new int[] {2, X}, new int[] {1, 1});
+        short[] expected = new short[2 * X];
+        for (int i = 0; i < 2; i++) {
+            for (int col = 0; col < X; col++) {
+                expected[i * X + col] = (short) (100 * (3 + i) + col);
+            }
+        }
+        assertArrayEquals(expected, values);
+    }
+
+    @Test
+    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
+    void typedGetterRefusesAVariableStoredAsAnotherType() throws Exception {
+        aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
+        assertThrows(IllegalArgumentException.class,
+            () -> aggregation.getIntArray("data", new int[] {0, 0}, new int[] {8, X}, new int[] {1, 1}));
+    }
+
+    @Test
+    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
+    void typedGetterReturnsStoredValuesEvenWithARangeProcessor() throws Exception {
+        aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
+        HashMap<String, Object> metadata = new HashMap<>();
+        metadata.put(SwathAdapter.array_name, "lonInt");
+        metadata.put("scale_name", "scale_factor");
+        metadata.put("offset_name", "add_offset");
+        metadata.put("fill_value_name", "_FillValue");
+        // registers itself with the aggregation for "lonInt", as an adapter
+        // on the geolocation variable would; navigation still wants the
+        // stored integers, which it scales itself
+        RangeProcessor.createRangeProcessor(aggregation, metadata);
+        int[] lines = {0, 1, 2, 3, 4, 5, 6, 7};
+        int[] values = aggregation.getIntArray("lonInt", new int[] {0, 0}, new int[] {8, X}, new int[] {1, 1});
+        assertArrayEquals(expectedInts(lines), values);
+    }
+
+    // ---------------------------------------------------------------------
     // HYDRA2's constructors
     // ---------------------------------------------------------------------
 
@@ -505,6 +603,17 @@ class GranuleAggregationTest {
         return total;
     }
 
+    /** The {@code lonInt} values of the given lines, every element. */
+    private static int[] expectedInts(int[] lines) {
+        int[] expected = new int[lines.length * X];
+        for (int i = 0; i < lines.length; i++) {
+            for (int col = 0; col < X; col++) {
+                expected[i * X + col] = INT_BASE + 100 * lines[i] + col;
+            }
+        }
+        return expected;
+    }
+
     private static int min(int[] values) {
         int smallest = Integer.MAX_VALUE;
         for (int v : values) {
@@ -565,6 +674,9 @@ class GranuleAggregationTest {
             .addAttribute(new Attribute("_FillValue", -1000.0f - granule));
         builder.addVariable("profile", DataType.FLOAT, "Level XTrack");
         builder.addVariable("unlisted", DataType.FLOAT, "Track XTrack");
+        builder.addVariable("lonInt", DataType.INT, "Track XTrack");
+        builder.addVariable("height", DataType.DOUBLE, "Track XTrack");
+        builder.addVariable("counts", DataType.SHORT, "Track XTrack");
 
         Set<Integer> fillSet = new HashSet<>();
         for (int line : fillLines) {
@@ -574,12 +686,19 @@ class GranuleAggregationTest {
         ArrayFloat.D2 data = new ArrayFloat.D2(lines, X);
         ArrayFloat.D2 latitude = new ArrayFloat.D2(lines, X);
         ArrayFloat.D2 marked = new ArrayFloat.D2(lines, X);
+        ArrayInt.D2 lonInt = new ArrayInt.D2(lines, X, false);
+        ArrayDouble.D2 height = new ArrayDouble.D2(lines, X);
+        ArrayShort.D2 counts = new ArrayShort.D2(lines, X, false);
         for (int line = 0; line < lines; line++) {
             float lat = fillSet.contains(line) ? FILL_LATITUDE : GOOD_LATITUDE;
             for (int col = 0; col < X; col++) {
-                data.set(line, col, 100 * (firstLine + line) + col);
+                int value = 100 * (firstLine + line) + col;
+                data.set(line, col, value);
                 latitude.set(line, col, lat);
                 marked.set(line, col, MARKED_VALUE);
+                lonInt.set(line, col, INT_BASE + value);
+                height.set(line, col, value + DOUBLE_FRACTION);
+                counts.set(line, col, (short) value);
             }
         }
         try (NetcdfFormatWriter writer = builder.build()) {
@@ -588,6 +707,9 @@ class GranuleAggregationTest {
             writer.write("marked", marked);
             writer.write("profile", new ArrayFloat.D2(levels, X));
             writer.write("unlisted", new ArrayFloat.D2(lines, X));
+            writer.write("lonInt", lonInt);
+            writer.write("height", height);
+            writer.write("counts", counts);
         }
     }
 }

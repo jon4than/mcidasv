@@ -29,11 +29,13 @@
 package edu.wisc.ssec.mcidasv.data.hydra;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.Set;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import visad.CoordinateSystem;
@@ -114,6 +116,20 @@ class ReprojectSwathTest {
             }
         }
         assertTrue(foundInterpolated, "bilinear produced only swath values");
+    }
+
+    @Test
+    @Disabled("Known bug: swathToGrid(grid, FlatField[], mode) never increments its counter")
+    void eachRgbCompositeGetsItsOwnRangeNames() throws Exception {
+        FlatField[] rgb = {makeSwath(), makeSwath(), makeSwath()};
+
+        FlatField first = ReprojectSwath.swathToGrid(makeGrid(), rgb, ReprojectSwath.NEAREST);
+        FlatField second = ReprojectSwath.swathToGrid(makeGrid(), rgb, ReprojectSwath.NEAREST);
+
+        RealTupleType firstRange = ((FunctionType) first.getType()).getFlatRange();
+        RealTupleType secondRange = ((FunctionType) second.getType()).getFlatRange();
+        assertEquals(3, firstRange.getDimension(), "red, green and blue");
+        assertNotEquals(firstRange, secondRange, "both composites have range " + firstRange);
     }
 
     /**
