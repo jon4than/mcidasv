@@ -28,8 +28,8 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.MultiSpectralAggr;
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralAggr;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 
 import java.io.File;
 import java.util.HashMap;
@@ -47,6 +47,7 @@ import visad.FlatField;
 import visad.FunctionType;
 import visad.Linear2DSet;
 import visad.RealTupleType;
+import ucar.unidata.data.DataSelection;
 
 
 public class GEOSDirectory extends DataSource {

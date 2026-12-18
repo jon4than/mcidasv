@@ -47,8 +47,8 @@ import java.awt.event.WindowEvent;
 
 import java.util.List;
 
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.SwathSoundingData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathSoundingData;
 
 import visad.*;
 import visad.georef.LatLonTuple;
@@ -378,7 +378,7 @@ public class AtmSoundingViewer extends HydraDisplay {
     FlatField reproject(FlatField image) {
         try {
             if (sourceDescription.contains("CrIS")) {
-                image = edu.wisc.ssec.adapter.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(image);
+                image = edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(image);
             }
         } catch (Exception e) {
             e.printStackTrace();

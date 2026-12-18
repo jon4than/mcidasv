@@ -28,7 +28,7 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import edu.wisc.ssec.hydra.Hydra;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +46,7 @@ import java.sql.Timestamp;
 import java.util.List;
 
 import visad.*;
+import ucar.unidata.data.DataSelection;
 
 public abstract class DataSource {
 

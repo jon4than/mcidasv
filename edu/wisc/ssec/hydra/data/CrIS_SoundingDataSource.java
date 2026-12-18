@@ -31,16 +31,17 @@ package edu.wisc.ssec.hydra.data;
 import java.io.File;
 import java.util.HashMap;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.AtmSoundingAdapter;
-import edu.wisc.ssec.adapter.SwathSoundingData;
-import edu.wisc.ssec.adapter.CrIS_SwathSoundingData;
-import edu.wisc.ssec.adapter.GranuleAggregation;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.AtmSoundingAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathSoundingData;
+import edu.wisc.ssec.mcidasv.data.hydra.CrIS_SwathSoundingData;
+import edu.wisc.ssec.mcidasv.data.hydra.GranuleAggregation;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
 
 import java.util.ArrayList;
+import ucar.unidata.data.DataSelection;
 
 
 public class CrIS_SoundingDataSource extends AtmSoundingDataSource {

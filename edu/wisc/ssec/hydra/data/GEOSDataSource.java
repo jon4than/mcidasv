@@ -28,21 +28,22 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.GOESGridAdapter;
-import edu.wisc.ssec.hydra.GEOSProjection;
-import edu.wisc.ssec.hydra.GEOSTransform;
+import edu.wisc.ssec.mcidasv.data.hydra.GOESGridAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSProjection;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSTransform;
 
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.HDFArray;
-import edu.wisc.ssec.adapter.MultiDimensionAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionReader;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.SpectrumAdapter;
-import edu.wisc.ssec.adapter.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.HDFArray;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
 
 import java.io.File;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.rmi.RemoteException;
@@ -56,6 +57,7 @@ import visad.Data;
 import visad.FlatField;
 import visad.VisADException;
 import visad.georef.MapProjection;
+import ucar.unidata.data.DataSelection;
 
 public class GEOSDataSource extends DataSource {
 
@@ -175,7 +177,8 @@ public class GEOSDataSource extends DataSource {
     public void init(String filename) throws Exception {
         reader = new NetCDFFile(filename);
 
-        HashMap varMap = reader.getVarMap();
+        // McIDAS-V [3158]: McV's NetCDFFile.getVarMap returns a Map
+        Map<String, Variable> varMap = reader.getVarMap();
         Iterator<Variable> iter = varMap.values().iterator();
         while (iter.hasNext()) {
             Variable var = iter.next();

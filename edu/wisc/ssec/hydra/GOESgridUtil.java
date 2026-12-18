@@ -46,6 +46,7 @@ import visad.RealType;
 import visad.Set;
 import visad.SetException;
 import visad.SetType;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSProjection;
 
 /**
  * Utilities for efficiently upscaling and downscaling data referenced on the GOES-16

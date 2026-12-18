@@ -28,7 +28,7 @@
 
 package edu.wisc.ssec.hydra;
 
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import edu.wisc.ssec.hydra.data.DataSource;
 
 import javax.swing.JComponent;
@@ -387,7 +387,9 @@ public class HyperToBroadBand extends Compute implements ActionListener {
     }
 
     // A standalone static for generating convolution weights.
-    public static float[] generate_convolution_weights(Kernel kernel, MultiSpectralData msd,
+    // McIDAS-V [3158]: only edu.wisc.ssec.adapter still calls this, with its
+    // own MultiSpectralData; both go in the next commit
+    public static float[] generate_convolution_weights(Kernel kernel, edu.wisc.ssec.adapter.MultiSpectralData msd,
                                                        float wavenumL, float cntrWavenum, float wavenumR)
             throws Exception {
 

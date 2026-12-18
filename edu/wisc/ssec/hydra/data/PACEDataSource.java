@@ -33,18 +33,18 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.ArrayList;
 
-import edu.wisc.ssec.adapter.HDFArray;
-import edu.wisc.ssec.adapter.PACE_Spectrum;
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.SpectrumAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.GranuleAggregation;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.RangeProcessor;
-import edu.wisc.ssec.adapter.AggregationRangeProcessor;
-import edu.wisc.ssec.adapter.MultiDimensionAdapter;
-import edu.wisc.ssec.adapter.MultiSpectralAggr;
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.HDFArray;
+import edu.wisc.ssec.mcidasv.data.hydra.PACE_Spectrum;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.GranuleAggregation;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AggregationRangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralAggr;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import edu.wisc.ssec.hydra.Hydra;
 
 import org.slf4j.Logger;
@@ -56,6 +56,7 @@ import java.util.Date;
 import ucar.unidata.util.ColorTable;
 import visad.Data;
 import visad.VisADException;
+import ucar.unidata.data.DataSelection;
 
 
 public class PACEDataSource extends DataSource {

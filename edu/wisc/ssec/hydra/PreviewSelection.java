@@ -28,10 +28,10 @@
 
 package edu.wisc.ssec.hydra;
 
-import edu.wisc.ssec.adapter.SubsetRubberBandBox;
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.HydraContext;
+import edu.wisc.ssec.mcidasv.data.hydra.SubsetRubberBandBox;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.HydraContext;
 
 import java.rmi.RemoteException;
 
@@ -40,7 +40,8 @@ import java.util.HashMap;
 import edu.wisc.ssec.hydra.data.DataSource;
 import edu.wisc.ssec.hydra.data.DataChoice;
 import edu.wisc.ssec.hydra.data.DataGroup;
-import edu.wisc.ssec.hydra.data.DataSelection;
+import edu.wisc.ssec.mcidasv.control.LambertAEA;
+import ucar.unidata.data.DataSelection;
 import ucar.unidata.data.grid.GridUtil;
 
 import ucar.unidata.util.Range;
@@ -544,7 +545,7 @@ public class PreviewSelection {
         FlatField image = (FlatField) dataSource.getData(choice, null);
         if (sourceDescription != null) {
             if (sourceDescription.contains("CrIS")) {
-                image = edu.wisc.ssec.adapter.CrIS_SDR_Utility.makeViewableCrISpreview(image);
+                image = edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_Utility.makeViewableCrISpreview(image);
             }
         }
 

@@ -28,18 +28,18 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.ArrayAdapter;
-import edu.wisc.ssec.adapter.GOESGridAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionReader;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.RangeProcessor;
-import edu.wisc.ssec.adapter.SpectrumAdapter;
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.TrackAdapter;
-import edu.wisc.ssec.hydra.GEOSProjection;
-import edu.wisc.ssec.hydra.GEOSTransform;
+import edu.wisc.ssec.mcidasv.data.hydra.ArrayAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GOESGridAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.TrackAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSProjection;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSTransform;
 
 import java.io.File;
 import java.rmi.RemoteException;
@@ -56,6 +56,7 @@ import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 
 import ucar.unidata.util.Range;
+import ucar.unidata.data.DataSelection;
 
 
 /**

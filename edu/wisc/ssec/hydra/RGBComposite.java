@@ -39,8 +39,9 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
 import edu.wisc.ssec.hydra.data.MultiSpectralDataSource;
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.ReprojectSwath;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.ReprojectSwath;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSProjection;
 import visad.CoordinateSystem;
 
 import visad.Data;
@@ -265,9 +266,10 @@ public class RGBComposite extends Compute {
 
                 int mode = Hydra.getReprojectMode();
                 int visadMode = Data.NEAREST_NEIGHBOR;
-                if (mode == 0) {
+                // McIDAS-V [3158]: ReprojectSwath's named modes (HYDRA2's 0 and 2)
+                if (mode == ReprojectSwath.NEAREST) {
                     visadMode = Data.NEAREST_NEIGHBOR;
-                } else if (mode == 2) {
+                } else if (mode == ReprojectSwath.BILINEAR_VISAD) {
                     visadMode = Data.WEIGHTED_AVERAGE;
                 }
 

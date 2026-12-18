@@ -33,11 +33,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.ArrayList;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.AtmSoundingAdapter;
-import edu.wisc.ssec.adapter.SwathSoundingData;
-import edu.wisc.ssec.adapter.MultiDimensionReader;
-import edu.wisc.ssec.adapter.RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.AtmSoundingAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathSoundingData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.RangeProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import visad.VisADException;
@@ -45,6 +45,7 @@ import visad.Data;
 
 import java.rmi.RemoteException;
 import java.util.Date;
+import ucar.unidata.data.DataSelection;
 
 
 public class AtmSoundingDataSource extends DataSource {

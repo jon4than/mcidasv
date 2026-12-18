@@ -28,9 +28,9 @@
 
 package edu.wisc.ssec.hydra;
 
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import edu.wisc.ssec.hydra.data.DataChoice;
-import edu.wisc.ssec.hydra.data.DataSelection;
+import ucar.unidata.data.DataSelection;
 import edu.wisc.ssec.hydra.data.DataSource;
 
 import ucar.unidata.util.ColorTable;
@@ -640,7 +640,7 @@ public class MultiChannelViewer extends HydraDisplay {
     FlatField reproject(FlatField image) {
         try {
             if (sourceDescription.contains("CrIS")) {
-                image = edu.wisc.ssec.adapter.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(image);
+                image = edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(image);
             }
         } catch (Exception e) {
             e.printStackTrace();
@@ -841,7 +841,7 @@ class CrIS_SDR_FourOperandCombine extends FourOperandCombine {
     }
 
     public FlatField reproject(FlatField swath) throws Exception {
-        FlatField grid = edu.wisc.ssec.adapter.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
+        FlatField grid = edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
         return grid;
     }
 
@@ -864,7 +864,7 @@ class CrIS_SDR_HyperToBroadBand extends HyperToBroadBand {
     }
 
     public FlatField reproject(FlatField swath) throws Exception {
-        FlatField grid = edu.wisc.ssec.adapter.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
+        FlatField grid = edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
         return grid;
     }
 

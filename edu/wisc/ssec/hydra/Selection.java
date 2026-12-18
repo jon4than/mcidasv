@@ -29,7 +29,7 @@
 package edu.wisc.ssec.hydra;
 
 import edu.wisc.ssec.hydra.data.DataChoice;
-import edu.wisc.ssec.hydra.data.DataSelection;
+import ucar.unidata.data.DataSelection;
 
 import java.util.ArrayList;
 

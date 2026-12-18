@@ -32,14 +32,15 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.ArrayList;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
 import visad.VisADException;
 import visad.Data;
 
 import java.rmi.RemoteException;
 import java.util.Date;
+import ucar.unidata.data.DataSelection;
 
 
 public class GenericDataSource extends DataSource {

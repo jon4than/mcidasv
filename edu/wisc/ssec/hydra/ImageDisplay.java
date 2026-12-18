@@ -96,7 +96,7 @@ import visad.java3d.GraphicsModeControlJ3D;
 import java.rmi.RemoteException;
 
 import edu.wisc.ssec.hydra.data.DataSource;
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 
 
 public class ImageDisplay extends HydraDisplay implements ActionListener, ControlListener {

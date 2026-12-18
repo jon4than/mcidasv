@@ -28,8 +28,8 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.MultiSpectralAggr;
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralAggr;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import edu.wisc.ssec.hydra.Hydra;
 
 import java.io.File;
@@ -49,6 +49,7 @@ import visad.CoordinateSystem;
 import visad.FunctionType;
 import visad.Linear2DSet;
 import visad.RealTupleType;
+import ucar.unidata.data.DataSelection;
 
 
 public class VIIRSDataSource extends DataSource {

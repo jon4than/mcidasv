@@ -28,11 +28,11 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 
 import java.io.File;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
 import edu.wisc.ssec.hydra.Hydra;
 
 import java.util.ArrayList;

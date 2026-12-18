@@ -45,7 +45,7 @@ import visad.VisADException;
 import visad.java3d.DefaultRendererJ3D;
 
 
-import edu.wisc.ssec.adapter.GrabLineRendererJ3D;
+import edu.wisc.ssec.mcidasv.data.hydra.GrabLineRendererJ3D;
 
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;

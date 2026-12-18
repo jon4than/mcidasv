@@ -58,7 +58,7 @@ import visad.Integer1DSet;
 import visad.RealType;
 import visad.VisADException;
 
-import edu.wisc.ssec.adapter.Statistics;
+import edu.wisc.ssec.mcidasv.data.hydra.Statistics;
 
 public class StatsTable extends AbstractTableModel {
 

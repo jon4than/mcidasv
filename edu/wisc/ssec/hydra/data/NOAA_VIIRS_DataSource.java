@@ -32,15 +32,15 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.ArrayList;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.GranuleAggregation;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.RangeProcessor;
-import edu.wisc.ssec.adapter.AggregationRangeProcessor;
-import edu.wisc.ssec.adapter.MultiDimensionReader;
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.GranuleAggregation;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AggregationRangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
 import visad.VisADException;
 import visad.Data;
 
@@ -48,6 +48,7 @@ import java.rmi.RemoteException;
 import java.util.Date;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import ucar.unidata.data.DataSelection;
 
 
 public class NOAA_VIIRS_DataSource extends DataSource {

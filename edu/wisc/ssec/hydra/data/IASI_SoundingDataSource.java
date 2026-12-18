@@ -31,11 +31,12 @@ package edu.wisc.ssec.hydra.data;
 import java.io.File;
 import java.util.HashMap;
 
-import edu.wisc.ssec.adapter.SwathSoundingData;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathSoundingData;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
 
 import java.util.ArrayList;
+import ucar.unidata.data.DataSelection;
 
 
 public class IASI_SoundingDataSource extends AtmSoundingDataSource {

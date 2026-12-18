@@ -58,12 +58,14 @@ import ucar.unidata.util.GuiUtils;
 import ucar.unidata.util.Range;
 import ucar.unidata.util.ColorTable;
 import edu.wisc.ssec.hydra.data.DataChoice;
-import edu.wisc.ssec.hydra.data.DataSelection;
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.LongitudeLatitudeCoordinateSystem;
-import edu.wisc.ssec.adapter.ReprojectSwath;
-import edu.wisc.ssec.adapter.SunRelativePosition;
+import ucar.unidata.data.DataSelection;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.LongitudeLatitudeCoordinateSystem;
+import edu.wisc.ssec.mcidasv.data.hydra.ReprojectSwath;
+import edu.wisc.ssec.mcidasv.util.SunRelativePosition; // McIDAS-V [3158]: McV's; getSolarZenith is HYDRA2's getZenith
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSProjection;
+import edu.wisc.ssec.mcidasv.control.LambertAEA;
 
 import ucar.visad.display.DisplayMaster;
 import ucar.visad.display.MapLines;
@@ -171,9 +173,16 @@ public class Hydra {
 
     private static boolean regionMatch = true;
 
-    private static int reprojectMode = 0;
+    // McIDAS-V [3158]: ReprojectSwath's named modes; HYDRA2 numbered them
+    // 0 nearest, 2 bilinear, McV's ReprojectSwath 1 nearest, 0 bilinear
+    //private static int reprojectMode = 0;
+    private static int reprojectMode = ReprojectSwath.NEAREST;
 
-    private static boolean doParallel = true;
+    // McIDAS-V [3158]: start off, as McV's ReprojectSwath does, so the
+    // "Parallel Compute" menu item shows what is in effect. ReprojectSwath's
+    // flag is shared: turning it on here turns it on for McV's displays too.
+    //private static boolean doParallel = true;
+    private static boolean doParallel = false;
 
     private static boolean replicateCompute = false;
 
@@ -392,7 +401,7 @@ public class Hydra {
                 mapProj = getSwathProjection(corners); //TODO: How do we know this is a swath?
                 Linear2DSet grid = makeGrid(mapProj, corners, nadirResolution);
                 boolean filter = true;
-                if (reprojectMode == 0) {
+                if (reprojectMode == ReprojectSwath.NEAREST) { // McIDAS-V [3158]: was 0
                     if (!dataSource.getDoFilter(choice)) {
                         filter = false;
                     }
@@ -1927,7 +1936,7 @@ public class Hydra {
             lats[k] = lonlat[1][k];
 
             calculator.setCoordinate(lons[k], lats[k]);
-            solzen[k] = (float) calculator.getZenith();
+            solzen[k] = (float) calculator.getSolarZenith();
             solazm[k] = (float) calculator.getAzimuth();
 
             if (geo) {
@@ -2102,13 +2111,13 @@ public class Hydra {
         float[][] grdVal = domSet.indexToValue(new int[]{k});
         float[][] lonlat = coordSys.toReference(grdVal);
         calculator.setCoordinate(lonlat[lonIdx][0], lonlat[latIdx][0]);
-        double leftZen = calculator.getZenith();
+        double leftZen = calculator.getSolarZenith();
 
         k = scanLine * numElems + rghtIdx;
         grdVal = domSet.indexToValue(new int[]{k});
         lonlat = coordSys.toReference(grdVal);
         calculator.setCoordinate(lonlat[lonIdx][0], lonlat[latIdx][0]);
-        double rghtZen = calculator.getZenith();
+        double rghtZen = calculator.getSolarZenith();
 
         boolean leftPos = (leftZen > 0 && leftZen < 90 && !Double.isNaN(leftZen));
         boolean rghtPos = (rghtZen > 0 && rghtZen < 90 && !Double.isNaN(rghtZen));
@@ -2125,7 +2134,7 @@ public class Hydra {
             grdVal = domSet.indexToValue(new int[]{k});
             lonlat = coordSys.toReference(grdVal);
             calculator.setCoordinate(lonlat[lonIdx][0], lonlat[latIdx][0]);
-            double cntrZen = calculator.getZenith();
+            double cntrZen = calculator.getSolarZenith();
             boolean cntrPos = (cntrZen > 0 && cntrZen < 90 && !Double.isNaN(cntrZen));
 
             if (cntrPos) {

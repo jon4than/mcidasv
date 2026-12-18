@@ -88,7 +88,7 @@ import visad.java3d.DisplayRendererJ3D;
 import visad.util.HersheyFont;
 
 import edu.wisc.ssec.hydra.data.DataChoice;
-import edu.wisc.ssec.hydra.data.DataSelection;
+import ucar.unidata.data.DataSelection;
 import ucar.unidata.view.geoloc.MapProjectionDisplayJ3D;
 import ucar.visad.display.DisplayMaster;
 import ucar.visad.display.LineDrawing;
@@ -96,9 +96,9 @@ import ucar.visad.display.RGBDisplayable;
 import ucar.visad.display.RubberBandBox;
 import ucar.visad.display.XYDisplay;
 
-import edu.wisc.ssec.adapter.CurveDrawer;
-import edu.wisc.ssec.adapter.HistogramField;
-import edu.wisc.ssec.adapter.SubsetRubberBandBox;
+import edu.wisc.ssec.mcidasv.data.hydra.CurveDrawer;
+import edu.wisc.ssec.mcidasv.data.hydra.HistogramField;
+import edu.wisc.ssec.mcidasv.data.hydra.SubsetRubberBandBox;
 
 import java.text.DecimalFormat;
 import javax.swing.JRadioButtonMenuItem;

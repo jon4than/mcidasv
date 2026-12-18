@@ -70,9 +70,9 @@ import edu.wisc.ssec.hydra.data.DataChoice;
 import ucar.visad.display.DisplayableData;
 import ucar.visad.display.XYDisplay;
 
-import edu.wisc.ssec.adapter.GrabLineRendererJ3D;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.SwathSoundingData;
+import edu.wisc.ssec.mcidasv.data.hydra.GrabLineRendererJ3D;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathSoundingData;
 
 public class AtmSoundingDisplay implements DisplayListener {
 

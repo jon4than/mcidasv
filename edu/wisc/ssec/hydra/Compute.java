@@ -28,8 +28,8 @@
 
 package edu.wisc.ssec.hydra;
 
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.hydra.data.DataSelection;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import ucar.unidata.data.DataSelection;
 import edu.wisc.ssec.hydra.data.DataSource;
 import edu.wisc.ssec.hydra.data.DataSourceFactory;
 

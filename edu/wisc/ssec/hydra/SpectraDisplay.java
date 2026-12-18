@@ -28,7 +28,7 @@
 
 package edu.wisc.ssec.hydra;
 
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import visad.*;
 
 import visad.util.Util;

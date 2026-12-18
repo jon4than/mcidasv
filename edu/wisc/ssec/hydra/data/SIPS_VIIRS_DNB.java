@@ -30,7 +30,7 @@ package edu.wisc.ssec.hydra.data;
 
 import java.io.File;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
 
 import java.util.ArrayList;
 

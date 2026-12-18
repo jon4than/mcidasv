@@ -28,10 +28,45 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.*;
-import edu.wisc.ssec.hydra.GEOSProjection;
-import edu.wisc.ssec.hydra.GEOSTransform;
+import edu.wisc.ssec.mcidasv.data.hydra.AIRS_L1B_Spectrum;
+import edu.wisc.ssec.mcidasv.data.hydra.AMSA_L1_NCDF_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AMSA_xxx_L1_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AMSUA_L1C_AAPP_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AVHR_ncdf_L1_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AVHR_xxx_L1_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AggregationRangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.GOESGridAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GeoSfcAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GranuleAggregation;
+import edu.wisc.ssec.mcidasv.data.hydra.HIRS_L1C_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.HIRS_L1_NCDF_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.HIRS_xxx_L1_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.IASI_AAPP_MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.IASI_L1C_AAPP_PreProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.IASI_L1C_AAPP_Spectrum;
+import edu.wisc.ssec.mcidasv.data.hydra.IASI_L1C_AAPP_SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.IASI_L1C_NCDF_Spectrum;
+import edu.wisc.ssec.mcidasv.data.hydra.IASI_L1C_Spectrum;
+import edu.wisc.ssec.mcidasv.data.hydra.IASI_L1C_SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.LongitudeLatitudeCoordinateSystem;
+import edu.wisc.ssec.mcidasv.data.hydra.MERSI_L1B_Emis_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.MERSI_L1B_Refl_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.MHS_L1C_AAPP_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.MHS_L1_NCDF_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.MHS_xxx_L1_RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralAggr;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSProjection;
+import edu.wisc.ssec.mcidasv.data.hydra.GEOSTransform;
 import edu.wisc.ssec.hydra.Hydra;
+import edu.wisc.ssec.mcidasv.control.LambertAEA;
 
 import java.awt.geom.Rectangle2D;
 
@@ -61,6 +96,7 @@ import java.util.Date;
 import java.util.TimeZone;
 
 import ucar.unidata.util.ColorTable;
+import ucar.unidata.data.DataSelection;
 
 /**
  * A data source for Multi Dimension Data
@@ -159,7 +195,7 @@ public class MultiSpectralDataSource extends DataSource {
             table.put(SpectrumAdapter.array_name, "L1B_AIRS_Science/Data_Fields/radiances");
             table.put(SpectrumAdapter.range_name, "radiances");
             table.put(SpectrumAdapter.channelIndex_name, "Channel");
-            table.put(SpectrumAdapter.ancillary_file_name, "/edu/wisc/ssec/adapter/resources/airs/L2.chan_prop.2003.11.19.v6.6.9.anc");
+            table.put(SpectrumAdapter.ancillary_file_name, "/edu/wisc/ssec/mcidasv/data/hydra/resources/airs/L2.chan_prop.2003.11.19.v6.6.9.anc");
             table.put(SpectrumAdapter.x_dim_name, "GeoXTrack");
             table.put(SpectrumAdapter.y_dim_name, "GeoTrack");
             spectrumAdapter = new AIRS_L1B_Spectrum(reader, table);

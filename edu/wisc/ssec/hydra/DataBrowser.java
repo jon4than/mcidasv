@@ -30,9 +30,10 @@ package edu.wisc.ssec.hydra;
 
 import static edu.wisc.ssec.mcidasv.McIDASV.getStaticMcv;
 
-import edu.wisc.ssec.adapter.HydraContext;
+import edu.wisc.ssec.mcidasv.data.hydra.HydraContext;
 import edu.wisc.ssec.hydra.data.DataSource;
 import edu.wisc.ssec.mcidasv.chooser.FileChooser;
+import edu.wisc.ssec.mcidasv.data.hydra.ReprojectSwath;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -805,9 +806,9 @@ public class DataBrowser extends HydraDisplay implements ActionListener, TreeSel
                 Hydra.setRegionMatching(false);
             }
         } else if (cmd.equals("nearest")) {
-            Hydra.setReprojectMode(0);
+            Hydra.setReprojectMode(ReprojectSwath.NEAREST); // McIDAS-V [3158]: was 0
         } else if (cmd.equals("bilinear")) {
-            Hydra.setReprojectMode(2);
+            Hydra.setReprojectMode(ReprojectSwath.BILINEAR_VISAD); // McIDAS-V [3158]: was 2
         } else if (cmd.equals("doParallel")) {
             if (parallelCompute.getState()) {
                 Hydra.setDoParallel(true);

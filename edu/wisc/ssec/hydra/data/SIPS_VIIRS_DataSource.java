@@ -28,21 +28,21 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.AggregationRangeProcessor;
-import edu.wisc.ssec.adapter.ArrayAdapter;
-import edu.wisc.ssec.adapter.GranuleAggregation;
+import edu.wisc.ssec.mcidasv.data.hydra.AggregationRangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.ArrayAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GranuleAggregation;
 
 import java.io.File;
 import java.util.HashMap;
 import java.util.ArrayList;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.MultiDimensionReader;
-import edu.wisc.ssec.adapter.MultiSpectralAggr;
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralAggr;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.RangeProcessor;
 import visad.VisADException;
 import visad.Data;
 import visad.FlatField;
@@ -57,6 +57,7 @@ import visad.FunctionType;
 import visad.Linear2DSet;
 import visad.RealTupleType;
 import visad.util.Util;
+import ucar.unidata.data.DataSelection;
 
 
 public abstract class SIPS_VIIRS_DataSource extends DataSource {

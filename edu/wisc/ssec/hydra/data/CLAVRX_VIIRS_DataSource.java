@@ -32,11 +32,11 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.ArrayList;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.GranuleAggregation;
-import edu.wisc.ssec.adapter.MultiDimensionAdapter;
-import edu.wisc.ssec.adapter.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.GranuleAggregation;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
 import visad.VisADException;
 import visad.Data;
 
@@ -48,6 +48,7 @@ import ucar.unidata.util.Misc;
 import ucar.unidata.util.Range;
 import visad.FlatField;
 import visad.Linear2DSet;
+import ucar.unidata.data.DataSelection;
 
 
 public class CLAVRX_VIIRS_DataSource extends DataSource {

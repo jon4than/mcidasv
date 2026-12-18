@@ -28,20 +28,21 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.GOESGridAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.GOESGridAdapter;
 
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.MultiDimensionAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionReader;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.MultiSpectralAggr;
-import edu.wisc.ssec.adapter.MultiSpectralData;
-import edu.wisc.ssec.adapter.SpectrumAdapter;
-import edu.wisc.ssec.adapter.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralAggr;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
 import edu.wisc.ssec.hydra.Hydra;
 
 import java.io.File;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.rmi.RemoteException;
@@ -58,6 +59,7 @@ import visad.FunctionType;
 import visad.Linear2DSet;
 import visad.RealTupleType;
 import visad.VisADException;
+import ucar.unidata.data.DataSelection;
 
 public class CMIP_MultiBand_DataSource extends DataSource {
 
@@ -157,7 +159,8 @@ public class CMIP_MultiBand_DataSource extends DataSource {
     public void init(String filename) throws Exception {
         reader = new NetCDFFile(filename);
 
-        HashMap varMap = reader.getVarMap();
+        // McIDAS-V [3158]: McV's NetCDFFile.getVarMap returns a Map
+        Map<String, Variable> varMap = reader.getVarMap();
         Iterator<Variable> iter = varMap.values().iterator();
         while (iter.hasNext()) {
             Variable var = iter.next();

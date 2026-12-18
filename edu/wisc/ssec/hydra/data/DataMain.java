@@ -28,24 +28,24 @@
 
 package edu.wisc.ssec.hydra.data;
 
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.SpectrumAdapter;
-import edu.wisc.ssec.hydra.HyperToBroadBand;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectralConvolution;
 import visad.FlatField;
 
 import java.io.File;
 
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import visad.RealTuple;
 
 import java.util.List;
 import java.util.HashMap;
 
-/* This class demonstrates the workflow using HYDRA2's VisAD Data adapter classes from the edu.wisc.ssec.adapter package
+/* This class demonstrates the workflow using HYDRA2's VisAD Data adapter classes from the edu.wisc.ssec.mcidasv.data.hydra package
    and the support package, edu.wisc.ssec.hydra.data, which maps data (various files from various providers) to source
    specific VisAD adapters. As a Java based system, HYDRA2 relies heavily on the Java-NetCDF package, although custom
    Java I/0 readers for file formats not supported by Java-NetCDF could be supported by implementing the interface:
-   edu.wisc.ssec.adapter.MultiDimensionReader.
+   edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionReader.
 
    Most adapters are SwathAdapters or extensions thereof. A swath is an abstraction for 2D gridded set of observation
    points, e.g. radiance, reflectance, cloud top temperature, etc., covering the Earth's surface at a fixed altitude or
@@ -98,7 +98,7 @@ public class DataMain {
 
             // Multi/Hyper-Spectral DataSources support two-view, (Swath at a particular wavelength, and a spectrum at a
             // particular FOV in the Swath domain), VisAD Data adapters which implement the top-level class:
-            // edu.wisc.ssec.adapter.MultiSpectralData, that manage a SwathAdapter and a SpectrumAdapter.
+            // edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData, that manage a SwathAdapter and a SpectrumAdapter.
             if (dataSource.hasMultiSpectralData()) {
                 // Get the adapter one of two ways: by DataChoice or name printed out above:
                 MultiSpectralData msd = dataSource.getMultiSpectralData(dataChoice);
@@ -129,12 +129,12 @@ public class DataMain {
                 float wavenumR = 890.0f;
                 float cntrWavenum = 860.0f;  // The Kernel peak response, usually the center
 
-                FlatField cnvld_swath = msd.makeConvolvedRadiances(swath_subset, HyperToBroadBand.Kernel.TH, wavenumL, cntrWavenum, wavenumR);
+                FlatField cnvld_swath = msd.makeConvolvedRadiances(swath_subset, SpectralConvolution.Kernel.TH, wavenumL, cntrWavenum, wavenumR);
 
                 // For CrIS only: feed the swath through the re-projection utility, necessary to make an image
                 // that makes sense for humans:
-                // FlatField grid = edu.wisc.ssec.adapter.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
-                // FlatField cnvld_grid = edu.wisc.ssec.adapter.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(cnvld_swath);
+                // FlatField grid = edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
+                // FlatField cnvld_grid = edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_Utility.reprojectCrIS_SDR_swath(cnvld_swath);
             }
 
 

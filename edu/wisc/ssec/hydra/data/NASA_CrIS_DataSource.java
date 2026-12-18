@@ -32,19 +32,19 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.ArrayList;
 
-import edu.wisc.ssec.adapter.SwathAdapter;
-import edu.wisc.ssec.adapter.SpectrumAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionSubset;
-import edu.wisc.ssec.adapter.GranuleAggregation;
-import edu.wisc.ssec.adapter.NetCDFFile;
-import edu.wisc.ssec.adapter.RangeProcessor;
-import edu.wisc.ssec.adapter.AggregationRangeProcessor;
-import edu.wisc.ssec.adapter.CrIS_NASA_Spectrum;
-import edu.wisc.ssec.adapter.CrIS_SDR_MultiSpectralData;
-import edu.wisc.ssec.adapter.CrIS_SDR_SwathAdapter;
-import edu.wisc.ssec.adapter.MultiDimensionAdapter;
-import edu.wisc.ssec.adapter.MultiSpectralAggr;
-import edu.wisc.ssec.adapter.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectrumAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionSubset;
+import edu.wisc.ssec.mcidasv.data.hydra.GranuleAggregation;
+import edu.wisc.ssec.mcidasv.data.hydra.NetCDFFile;
+import edu.wisc.ssec.mcidasv.data.hydra.RangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.AggregationRangeProcessor;
+import edu.wisc.ssec.mcidasv.data.hydra.CrIS_NASA_Spectrum;
+import edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.CrIS_SDR_SwathAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiDimensionAdapter;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralAggr;
+import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
 import edu.wisc.ssec.hydra.Hydra;
 
 import java.rmi.RemoteException;
@@ -53,6 +53,7 @@ import java.util.Date;
 import ucar.unidata.util.ColorTable;
 import visad.Data;
 import visad.VisADException;
+import ucar.unidata.data.DataSelection;
 
 
 public class NASA_CrIS_DataSource extends DataSource {
@@ -235,7 +236,10 @@ public class NASA_CrIS_DataSource extends DataSource {
             AggregationRangeProcessor aggrRangeProcessor = new AggregationRangeProcessor(reader, rngProcessor);
             reader.addPreProcessor(productPath, aggrRangeProcessor);
 
-            CrIS_SDR_SwathAdapter adapter = new CrIS_SDR_SwathAdapter(reader, metadata, geoReader);
+            // McIDAS-V [3158]: the swath as read; HYDRA2's viewers regrid it
+            // themselves (McV's adapter regrids in getData by default)
+            //CrIS_SDR_SwathAdapter adapter = new CrIS_SDR_SwathAdapter(reader, metadata, geoReader);
+            CrIS_SDR_SwathAdapter adapter = new CrIS_SDR_SwathAdapter(reader, metadata, geoReader, false);
             CrIS_NASA_Spectrum csa = new CrIS_NASA_Spectrum(reader, spectTable);
             MultiSpectralData msd = new CrIS_SDR_MultiSpectralData(adapter, csa);
             msd_CrIS.add(msd);
