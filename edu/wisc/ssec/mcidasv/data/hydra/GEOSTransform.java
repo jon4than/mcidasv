@@ -28,9 +28,10 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import java.lang.Math;
-import java.lang.String;
-import java.lang.*;
+// McIDAS-V [3158]: no java.lang imports (implicit; the wildcard one goes, as in the other merged classes)
+//import java.lang.Math;
+//import java.lang.String;
+//import java.lang.*;
 
 
 public class GEOSTransform {

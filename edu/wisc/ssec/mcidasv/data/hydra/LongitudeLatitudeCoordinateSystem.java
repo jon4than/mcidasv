@@ -43,8 +43,9 @@ import java.io.ObjectInputStream; // McIDAS-V [3158]
 
 // McIDAS-V [3158] start: use VisAD's projection, as McV did, so data.hydra
 // doesn't depend on edu.wisc.ssec.adapter (to be removed). Same projection;
-// HYDRA2's copy adds float overloads. Revisit when Phase 1 step 2 brings
-// HYDRA2's class into data.hydra.
+// HYDRA2's copy adds float overloads. Decided in Phase 1 step 3: HYDRA2's copy
+// isn't brought over (same results to float rounding, measured; its float
+// paths save about 0.1 s per 4 million points, small next to valueToGrid).
 import visad.data.hdfeos.LambertAzimuthalEqualArea;
 //import edu.wisc.ssec.adapter.LambertAzimuthalEqualArea;
 // McIDAS-V [3158] end

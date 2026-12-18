@@ -37,11 +37,11 @@ import java.util.Date;
 // McIDAS-V [3158]: for the string comparisons and logging below
 import java.util.Objects;
 
-// McIDAS-V [3158] start: HyperToBroadBand is in HYDRA2's UI package
-// (edu.wisc.ssec.hydra), which the reader layer can't depend on; see the
-// held-back makeConvolvedRadiances below
+// McIDAS-V [3158] start: the kernel and weights moved from HYDRA2's UI class
+// HyperToBroadBand to SpectralConvolution, so the reader layer doesn't depend on it
 //import edu.wisc.ssec.hydra.HyperToBroadBand;
 //import edu.wisc.ssec.hydra.HyperToBroadBand.Kernel;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectralConvolution.Kernel;
 // McIDAS-V [3158] end
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -287,17 +287,16 @@ public class MultiSpectralData extends MultiDimensionAdapter {
         return swathAdapter.makeConvolvedRadiances(subset, wghts);
     }
 
-    // McIDAS-V [3158] start: held back until HyperToBroadBand's weights move
-    // out of HYDRA2's UI package (plan step 3)
-    //public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
-    //    int loIdx = getChannelIndexFromWavenumber(wavenumL);
-    //    int hiIdx = getChannelIndexFromWavenumber(wavenumR);
-    //
-    //    float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
-    //
-    //    return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
-    //}
-    // McIDAS-V [3158] end
+    public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
+        int loIdx = getChannelIndexFromWavenumber(wavenumL);
+        int hiIdx = getChannelIndexFromWavenumber(wavenumR);
+
+        // McIDAS-V [3158]: the weights come from SpectralConvolution (moved from HYDRA2's UI class)
+        //float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
+        float[] wghts = SpectralConvolution.generateConvolutionWeights(kernel, this, wavenumL, cntrWavenum, wavenumR);
+
+        return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
+    }
 
     public FlatField getData(Object subset) throws Exception {
         return getImage((HashMap) subset);

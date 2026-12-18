@@ -28,8 +28,8 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-// McIDAS-V [3158]: HyperToBroadBand is in HYDRA2's UI package; see the
-// held-back makeConvolvedRadiances below
+// McIDAS-V [3158]: the kernel and weights moved from HYDRA2's UI class
+// HyperToBroadBand to SpectralConvolution (same package)
 //import edu.wisc.ssec.hydra.HyperToBroadBand;
 import visad.FlatField;
 import visad.SampledSet;
@@ -252,17 +252,17 @@ public class MultiSpectralAggr extends MultiSpectralData {
         return image;
     }
 
-    // McIDAS-V [3158] start: held back until HyperToBroadBand's weights move
-    // out of HYDRA2's UI package (plan step 3)
+    // McIDAS-V [3158]: SpectralConvolution's Kernel and weights (moved from HYDRA2's UI class HyperToBroadBand)
     //public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, HyperToBroadBand.Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
-    //    int loIdx = getChannelIndexFromWavenumber(wavenumL);
-    //    int hiIdx = getChannelIndexFromWavenumber(wavenumR);
-    //
-    //    float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
-    //
-    //    return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
-    //}
-    // McIDAS-V [3158] end
+    public FlatField makeConvolvedRadiances(MultiDimensionSubset subset, SpectralConvolution.Kernel kernel, float wavenumL, float cntrWavenum, float wavenumR) throws Exception {
+        int loIdx = getChannelIndexFromWavenumber(wavenumL);
+        int hiIdx = getChannelIndexFromWavenumber(wavenumR);
+
+        //float[] wghts = HyperToBroadBand.generate_convolution_weights(kernel, this, wavenumL, cntrWavenum, wavenumR);
+        float[] wghts = SpectralConvolution.generateConvolutionWeights(kernel, this, wavenumL, cntrWavenum, wavenumR);
+
+        return makeConvolvedRadiances(new int[]{loIdx, hiIdx}, subset.getSubset(), wghts);
+    }
 
     public FlatField makeConvolvedRadiances(int[] channelIndexRange, HashMap subset, float[] wghts)
             throws Exception {

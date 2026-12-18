@@ -28,7 +28,8 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import edu.wisc.ssec.hydra.GEOSTransform;
+// McIDAS-V [3158]: GEOSTransform is in data.hydra now, so the reader layer doesn't depend on HYDRA2's UI
+//import edu.wisc.ssec.hydra.GEOSTransform;
 import visad.CoordinateSystem;
 import visad.Linear2DSet;
 import visad.georef.MapProjection;

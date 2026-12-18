@@ -28,7 +28,8 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import edu.wisc.ssec.hydra.GEOSProjection;
+// McIDAS-V [3158]: GEOSProjection is in data.hydra now, so the reader layer doesn't depend on HYDRA2's UI
+//import edu.wisc.ssec.hydra.GEOSProjection;
 
 import java.util.HashMap;
 

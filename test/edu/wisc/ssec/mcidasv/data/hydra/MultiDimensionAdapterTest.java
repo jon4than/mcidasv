@@ -214,6 +214,8 @@ class MultiDimensionAdapterTest {
         CrIS_SDR_Spectrum.class,
         CrIS_SDR_SwathAdapter.class,
         CrIS_SwathSoundingData.class,
+        GeoSfcAdapter.class,
+        GOESGridAdapter.class,
         HSRL2D.class,
         IASI_AAPP_MultiSpectralData.class,
         IASI_L1C_AAPP_Spectrum.class,
