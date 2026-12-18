@@ -30,6 +30,8 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+// McIDAS-V [3158]: GranuleAggregation.getReaders returns a List
+import java.util.List;
 
 import visad.Set;
 
@@ -58,7 +60,9 @@ public class CrIS_NASA_Spectrum extends SpectrumAdapter {
 
     public float[] getChannels() throws Exception {
         String arrayName = (String) metadata.get(SpectrumAdapter.channels_name);
-        ArrayList<NetCDFFile> rdrs = ((GranuleAggregation) reader).getReaders();
+        // McIDAS-V [3158]: GranuleAggregation.getReaders returns a List
+        //ArrayList<NetCDFFile> rdrs = ((GranuleAggregation) reader).getReaders();
+        List<NetCDFFile> rdrs = ((GranuleAggregation) reader).getReaders();
         NetCDFFile rdr = rdrs.get(0);
 
         double[] spectrum = rdr.getDoubleArray(arrayName, new int[]{2}, new int[]{numChannels}, new int[]{1});

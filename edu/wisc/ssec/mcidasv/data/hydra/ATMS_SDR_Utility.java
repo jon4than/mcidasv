@@ -43,10 +43,17 @@ public class ATMS_SDR_Utility {
     static float[] ch9limbCorrect;
     static float[] ch10limbCorrect;
 
-    static String chan7name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef7.txt";
-    static String chan8name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef8.txt";
-    static String chan9name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef9.txt";
-    static String chan10name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef10.txt";
+    // McIDAS-V [3158] start: the coefficients are copied into data.hydra's
+    // resources, since edu.wisc.ssec.adapter goes away once HYDRA2 uses data.hydra
+    //static String chan7name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef7.txt";
+    //static String chan8name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef8.txt";
+    //static String chan9name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef9.txt";
+    //static String chan10name = "/edu/wisc/ssec/adapter/resources/atms/limbcoef10.txt";
+    static String chan7name = "/edu/wisc/ssec/mcidasv/data/hydra/resources/atms/limbcoef7.txt";
+    static String chan8name = "/edu/wisc/ssec/mcidasv/data/hydra/resources/atms/limbcoef8.txt";
+    static String chan9name = "/edu/wisc/ssec/mcidasv/data/hydra/resources/atms/limbcoef9.txt";
+    static String chan10name = "/edu/wisc/ssec/mcidasv/data/hydra/resources/atms/limbcoef10.txt";
+    // McIDAS-V [3158] end
 
     public static float[] applyLimbCorrection(float[] values, float chan, int fovStart, int fovStop) {
 
