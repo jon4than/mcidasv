@@ -30,108 +30,95 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import java.rmi.RemoteException;
 import java.util.HashMap;
-import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import visad.FlatField;
 import visad.FunctionType;
 import visad.RealTupleType;
-import visad.Set;
 import visad.SetType;
 import visad.VisADException;
+import visad.Set;
 
 public class TrackAdapter extends MultiDimensionAdapter {
-   
-   private static final Logger logger =
-       LoggerFactory.getLogger(TrackAdapter.class);
-   
-   RealTupleType domainType;
-   ArrayAdapter rngAdapter;
-   TrackDomain trackDomain;
+    RealTupleType domainType;
+    ArrayAdapter rngAdapter;
+    TrackDomain trackDomain;
 
-   int listIndex = 0;
+    int listIndex = 0;
 
-   String adapterName = null;
+    String adapterName = null;
 
-   public TrackAdapter() {
-   }
+    public TrackAdapter() {
+    }
 
-   public TrackAdapter(TrackDomain trackDomain, ArrayAdapter rangeAdapter) throws VisADException {
-     this.trackDomain = trackDomain;
-     this.rngAdapter = rangeAdapter;
-   }
+    public TrackAdapter(TrackDomain trackDomain, ArrayAdapter rangeAdapter) throws VisADException {
+        this.trackDomain = trackDomain;
+        this.rngAdapter = rangeAdapter;
+    }
 
-   @Override
-   public Set makeDomain(Object subsetObject) throws Exception {
-     Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
-     throw new Exception("Unimplemented");
-   } 
+    public Set makeDomain(Object subset) throws Exception {
+        throw new Exception("Unimplemented");
+    }
 
-   @Override
-   public FlatField getData(Object subsetObject) throws VisADException, RemoteException {
-     Map<String, double[]> subset = (Map<String, double[]>) subsetObject;
+    public FlatField getData(Object subset) throws VisADException, RemoteException {
 
-     try {
-         float[] rngValues = null;
-         Set set = trackDomain.makeDomain(subset);
+        float[] rngValues = null;
 
-         domainType = ((SetType)set.getType()).getDomain();
+        Set set = trackDomain.makeDomain(subset);
 
-         rngValues = (rngAdapter.getData(subset).getFloats())[0];
-         FlatField field = new FlatField(new FunctionType(domainType, rngAdapter.getMathType().getRange()), set);
-         field.setSamples(new float[][] {rngValues}, false);
+        domainType = ((SetType) set.getType()).getDomain();
 
-         return field;
-     } catch (Exception e) {
-       logger.error("Problem getting data", e);
-       return null;
-     }
-   }
+        try {
+            rngValues = (rngAdapter.getData(subset).getFloats())[0];
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
 
-   public void setName(String name) {
-     adapterName = name;
-   }
+        FlatField field = new FlatField(new FunctionType(domainType, rngAdapter.getMathType().getRange()), set);
+        field.setSamples(new float[][]{rngValues}, false);
 
-   public String getArrayName() {
-     if (adapterName != null) {
-       return adapterName;
-     }
-     else {
-       return rngAdapter.getArrayName();
-     }
-   }
+        return field;
+    }
 
-   void setListIndex(int idx) {
-     listIndex = idx;
-   }
+    public void setName(String name) {
+        adapterName = name;
+    }
 
-   @Override
-   public HashMap<String, double[]> getDefaultSubset() {
-     HashMap<String, double[]> subset = rngAdapter.getDefaultSubset();
-     if (subset.containsKey("VertDim")) {
-       double[] coords = subset.get("VertDim");
-       if (coords != null) {
-         coords[0] = listIndex;
-         coords[1] = listIndex;
-         coords[2] = 1;
-       }
-     }
-     return subset;
-   }
+    public String getArrayName() {
+        if (adapterName != null) {
+            return adapterName;
+        } else {
+            return rngAdapter.getArrayName();
+        }
+    }
 
-   @Override
-   public HashMap getSubsetFromLonLatRect(double minLat, double maxLat,
-                                          double minLon, double maxLon) {
-      return trackDomain.getSubsetFromLonLatRect(getDefaultSubset(), minLat, maxLat, minLon, maxLon);
-   }
+    void setListIndex(int idx) {
+        listIndex = idx;
+    }
 
-   @Override
-   public HashMap getSubsetFromLonLatRect(double minLat, double maxLat,
-                                          double minLon, double maxLon,
-                                          int xStride, int yStride, int zStride) {
-      return trackDomain.getSubsetFromLonLatRect(getDefaultSubset(), minLat, maxLat, minLon, maxLon,
-                                                 xStride, yStride, zStride);
-   }
+    public HashMap getDefaultSubset() {
+        HashMap subset = rngAdapter.getDefaultSubset();
+        if (subset.containsKey("VertDim")) {
+            double[] coords = (double[]) ((HashMap) subset).get("VertDim");
+            if (coords != null) {
+                coords[0] = listIndex;
+                coords[1] = listIndex;
+                coords[2] = 1;
+            }
+        }
+        return subset;
+    }
+
+    public HashMap getSubsetFromLonLatRect(double minLat, double maxLat,
+                                           double minLon, double maxLon) {
+        return trackDomain.getSubsetFromLonLatRect(getDefaultSubset(), minLat, maxLat, minLon, maxLon);
+    }
+
+    public HashMap getSubsetFromLonLatRect(double minLat, double maxLat,
+                                           double minLon, double maxLon,
+                                           int xStride, int yStride, int zStride) {
+        return trackDomain.getSubsetFromLonLatRect(getDefaultSubset(), minLat, maxLat, minLon, maxLon,
+                xStride, yStride, zStride);
+    }
 
 }
