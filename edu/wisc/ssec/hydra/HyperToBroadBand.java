@@ -29,6 +29,8 @@
 package edu.wisc.ssec.hydra;
 
 import edu.wisc.ssec.mcidasv.data.hydra.MultiSpectralData;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectralConvolution;
+import edu.wisc.ssec.mcidasv.data.hydra.SpectralConvolution.Kernel;
 import edu.wisc.ssec.hydra.data.DataSource;
 
 import javax.swing.JComponent;
@@ -243,45 +245,12 @@ public class HyperToBroadBand extends Compute implements ActionListener {
             dir = -1;
         }
 
-        // top hat
-        float[] wght = new float[numChans];
-
-        if (kernel.equals(Kernel.TH)) {
-            for (int k = 0; k < numChans; k++) {
-                wght[k] = 1f / numChans;
-            }
-        } else {
-            // gaussian
-            double sigma = 1.0;
-            // For sigma == 1
-            // -1.0 < x < 1.0 ~ 68%
-            // -1.1675 < x < 1.1675 ~ 76%
-            // -2 < x < 2 ~ 95%
-            // -3 < x < 3 ~ 99.7%
-
-            float fac = 1;
-            fac = kernel.halfWidth;
-
-            if (sigma != 1) {
-                fac = 1;
-            }
-
-            // gaussian
-            float wghtSum = 0;
-            float scale = fac / (wavenumR - cntrWavenum);
-            for (int k = 0; k < numChans; k++) {
-                int chanIdx = loIdx + k * dir;
-                float waveNum = multiSpectDsp.getMultiSpectralData().getWavenumberFromChannelIndex(chanIdx);
-                float dist = (waveNum - cntrWavenum) * scale;
-                float distsqrd = dist * dist;
-
-                wght[k] = (float) (1.0 / (Math.sqrt(2.0 * Math.PI) * sigma) * Math.exp(-distsqrd / (2 * sigma * sigma)));
-                wghtSum += wght[k];
-            }
-            for (int k = 0; k < numChans; k++) {
-                wght[k] /= wghtSum;
-            }
-        }
+        // McIDAS-V [3158]: the weights from SpectralConvolution, which holds
+        // what was the same code here and in generate_convolution_weights.
+        // getChannelIndex above is the same lookup (MultiSpectralDisplay asks
+        // its MultiSpectralData), so the weights line up with loIdx..hiIdx.
+        MultiSpectralData weightsData = multiSpectDsp.getMultiSpectralData();
+        float[] wght = SpectralConvolution.generateConvolutionWeights(kernel, weightsData, wavenumL, cntrWavenum, wavenumR);
 
         FlatField swath = multiSpectDsp.makeConvolvedRadiances(new int[]{loIdx, loIdx + (numChans - 1)}, wght);
 
@@ -370,78 +339,7 @@ public class HyperToBroadBand extends Compute implements ActionListener {
         return parentFrame;
     }
 
-    public enum Kernel {
-        TH(Float.NaN, "Boxcar"),
-        G68(1f, "68%"),
-        FWHM(1.1676f, "FWHM"),
-        G95(2f, "95%"),
-        G99(3f, "99.7%");
-
-        public final float halfWidth;
-        public final String guiName;
-
-        Kernel(float halfWidth, String guiName) {
-            this.halfWidth = halfWidth;
-            this.guiName = guiName;
-        }
-    }
-
-    // A standalone static for generating convolution weights.
-    // McIDAS-V [3158]: only edu.wisc.ssec.adapter still calls this, with its
-    // own MultiSpectralData; both go in the next commit
-    public static float[] generate_convolution_weights(Kernel kernel, edu.wisc.ssec.adapter.MultiSpectralData msd,
-                                                       float wavenumL, float cntrWavenum, float wavenumR)
-            throws Exception {
-
-        int loIdx = msd.getChannelIndexFromWavenumber(wavenumL);
-        int hiIdx = msd.getChannelIndexFromWavenumber(wavenumR);
-
-        int dir = 1;
-        int numChans = (hiIdx - loIdx) + 1;
-        if (hiIdx < loIdx) {
-            numChans = (loIdx - hiIdx) + 1;
-            dir = -1;
-        }
-
-        // top hat
-        float[] wght = new float[numChans];
-
-        if (kernel.equals(Kernel.TH)) {
-            for (int k = 0; k < numChans; k++) {
-                wght[k] = 1f / numChans;
-            }
-        } else {
-            // gaussian
-            double sigma = 1.0;
-            // For sigma == 1
-            // -1.0 < x < 1.0 ~ 68%
-            // -1.1675 < x < 1.1675 ~ 76%
-            // -2 < x < 2 ~ 95%
-            // -3 < x < 3 ~ 99.7%
-
-            float fac = 1;
-            fac = kernel.halfWidth;
-
-            if (sigma != 1) {
-                fac = 1;
-            }
-
-            // gaussian
-            float wghtSum = 0;
-            float scale = fac / (wavenumR - cntrWavenum);
-            for (int k = 0; k < numChans; k++) {
-                int chanIdx = loIdx + k * dir;
-                float waveNum = msd.getWavenumberFromChannelIndex(chanIdx);
-                float dist = (waveNum - cntrWavenum) * scale;
-                float distsqrd = dist * dist;
-
-                wght[k] = (float) (1.0 / (Math.sqrt(2.0 * Math.PI) * sigma) * Math.exp(-distsqrd / (2 * sigma * sigma)));
-                wghtSum += wght[k];
-            }
-            for (int k = 0; k < numChans; k++) {
-                wght[k] /= wghtSum;
-            }
-        }
-        return wght;
-    }
+    // McIDAS-V [3158]: the Kernel enum and generate_convolution_weights moved
+    // to edu.wisc.ssec.mcidasv.data.hydra.SpectralConvolution, so the reader
+    // layer doesn't depend on this window
 }
