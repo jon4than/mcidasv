@@ -132,6 +132,61 @@ class HydraContextTest {
         assertSame(HydraContext.getHydraContext(), HydraContext.getHydraContext());
     }
 
+    /** HYDRA2's previews key the contexts on its own data source and data group types. */
+    @Test
+    void anyObjectsServeAsSourceAndCategory() {
+        Object source = new Object();
+        Object group = new Object();
+
+        HydraContext first = HydraContext.getHydraContext(source, group);
+        HydraContext second = HydraContext.getHydraContext(source, group);
+        HydraContext otherGroup = HydraContext.getHydraContext(source, new Object());
+
+        assertSame(first, second);
+        assertNotSame(first, otherGroup);
+    }
+
+    @Test
+    void contextKnowsItsDataSource() {
+        DataSourceImpl source = newSource("knows");
+
+        HydraContext withCategory =
+            HydraContext.getHydraContext(source, new DataCategory("HydraContextTest-knows", false));
+        HydraContext sourceOnly = HydraContext.getHydraContext(source);
+
+        assertSame(source, withCategory.getDataSource());
+        assertSame(source, sourceOnly.getDataSource());
+    }
+
+    @Test
+    void sharedContextHasNoDataSource() {
+        assertNull(HydraContext.getHydraContext().getDataSource());
+    }
+
+    @Test
+    void removedSourceGetsNewContexts() {
+        DataSourceImpl source = newSource("removed");
+        DataCategory category = new DataCategory("HydraContextTest-removed", false);
+        HydraContext before = HydraContext.getHydraContext(source, category);
+        HydraContext beforeSourceOnly = HydraContext.getHydraContext(source);
+
+        HydraContext.removeContext(source);
+
+        assertNotSame(before, HydraContext.getHydraContext(source, category));
+        assertNotSame(beforeSourceOnly, HydraContext.getHydraContext(source));
+    }
+
+    @Test
+    void lastManualContextIsKept() {
+        HydraContext context = HydraContext.getHydraContext(newSource("manual"));
+        try {
+            HydraContext.setLastManual(context);
+            assertSame(context, HydraContext.getLastManual());
+        } finally {
+            HydraContext.setLastManual(null);
+        }
+    }
+
     @Test
     void newContextHasNoSelection() {
         HydraContext context = HydraContext.getHydraContext(newSource("empty"));

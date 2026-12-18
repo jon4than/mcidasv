@@ -28,12 +28,32 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import edu.wisc.ssec.hydra.Hydra;
+// McIDAS-V [3158] start: no edu.wisc.ssec.hydra.Hydra import (see isLatLonOrder), explicit imports, SLF4J logging
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import ucar.visad.display.Displayable;
 import ucar.visad.display.LineDrawing;
 
-import visad.*;
+import visad.CartesianProductCoordinateSystem;
+import visad.CoordinateSystem;
+import visad.DataRenderer;
+import visad.Display;
+import visad.DisplayRealType;
+import visad.DisplayTupleType;
+import visad.FlatField;
+import visad.FunctionType;
+import visad.GridCoordinateSystem;
+import visad.Gridded2DSet;
+import visad.Gridded3DSet;
+import visad.GriddedSet;
+import visad.IdentityCoordinateSystem;
+import visad.InverseLinearScaledCS;
+import visad.RealTupleType;
+import visad.RealType;
+import visad.ScalarMap;
+import visad.VisADException;
+// McIDAS-V [3158] end
 
 import java.rmi.RemoteException;
 
@@ -41,6 +61,8 @@ import visad.georef.MapProjection;
 
 
 public class SubsetRubberBandBox extends LineDrawing {
+
+    private static final Logger logger = LoggerFactory.getLogger(SubsetRubberBandBox.class); // McIDAS-V [3158]
 
     /**
      * x type for the box
@@ -83,6 +105,16 @@ public class SubsetRubberBandBox extends LineDrawing {
     private boolean flipY = false;
     private boolean flipX = false;
 
+    // McIDAS-V [3158] start: McV's box maxima ([1470]), and the coordinate system the box was built with (for tests)
+    /** Last index of the data's domain along dimension 0, which McV's callers call "line". */
+    private int lineMax = -1;
+
+    /** Last index of the data's domain along dimension 1, which McV's callers call "element". */
+    private int elemMax = -1;
+
+    private CoordinateSystem dataToDisplayCS;
+    // McIDAS-V [3158] end
+
     /**
      * Construct a RubberBandBox using xType as the X coordinate and
      * yType as the Y coordinate of the box.
@@ -114,12 +146,63 @@ public class SubsetRubberBandBox extends LineDrawing {
      */
     public SubsetRubberBandBox(FlatField data, CoordinateSystem displayCS, int mask, boolean lastBoxOn)
             throws VisADException, RemoteException {
+        // McIDAS-V [3158]: HYDRA2's behavior, with the lat/lon order worked out here instead of in Hydra
+        this(isLatLonOrder(data), data, displayCS, mask, lastBoxOn, true);
+    }
+
+    // McIDAS-V [3158] start: McV's constructors, which take the lat/lon order from the caller and keep McV's behavior
+    /**
+     * Construct a box for McV's previews and scatter displays, which give the lat/lon order themselves.
+     *
+     * @param isLL      whether the data's coordinate system has a (latitude, longitude) reference
+     * @param data      the image the box is drawn on
+     * @param displayCS the display's coordinate system
+     * @param mask      key mask to use for rubberbanding
+     * @throws VisADException  VisAD error
+     * @throws RemoteException Remote error
+     */
+    public SubsetRubberBandBox(boolean isLL, FlatField data, CoordinateSystem displayCS, int mask)
+            throws VisADException, RemoteException {
+        this(isLL, data, displayCS, mask, true);
+    }
+
+    /**
+     * Construct a box for McV's previews and scatter displays, and for {@code GeoSubsetRubberBandBox}.
+     *
+     * <p>Unlike HYDRA2's constructors, these always go through latitude and longitude to the display (never the
+     * inverse path for a display in the data's own projection), ignore {@code MapProjection} flips, and name
+     * dimension 0 "line" and dimension 1 "element". {@code GeoSubsetRubberBandBox} builds its own scalar maps on the
+     * same {@code line_N} and {@code elem_N} types after this constructor, so they must agree with these.</p>
+     *
+     * @param isLL      whether the data's coordinate system has a (latitude, longitude) reference
+     * @param data      the image the box is drawn on
+     * @param displayCS the display's coordinate system
+     * @param mask      key mask to use for rubberbanding
+     * @param lastBoxOn whether the last box stays drawn
+     * @throws VisADException  VisAD error
+     * @throws RemoteException Remote error
+     */
+    public SubsetRubberBandBox(boolean isLL, FlatField data, CoordinateSystem displayCS, int mask, boolean lastBoxOn)
+            throws VisADException, RemoteException {
+        this(isLL, data, displayCS, mask, lastBoxOn, false);
+    }
+
+    /**
+     * HYDRA2's constructor body, shared by both kinds of constructor.
+     *
+     * @param hydraBehavior true for HYDRA2's behavior (inverse path, flips, dimension 0 named "elem"), false for
+     *                      McV's (see the public constructor that takes {@code isLL} and {@code lastBoxOn})
+     */
+    private SubsetRubberBandBox(boolean isLL, FlatField data, CoordinateSystem displayCS, int mask,
+                                boolean lastBoxOn, boolean hydraBehavior)
+            throws VisADException, RemoteException {
         super("Subset Rubber Band Box");
 
         this.data = data;
         this.displayCS = displayCS;
-        this.isLL = Hydra.getIsLatLonOrder(data);
+        this.isLL = isLL;
         this.lastBoxOn = lastBoxOn;
+        // McIDAS-V [3158] end
 
         boolean inverseCS = false;
 
@@ -127,12 +210,12 @@ public class SubsetRubberBandBox extends LineDrawing {
         dataCS = rtype.getCoordinateSystem();
         if (dataCS == null) {
             dataCS = new GridCoordinateSystem((GriddedSet) data.getDomainSet());
-        } else if (dataCS instanceof MapProjection) {
+        } else if (hydraBehavior && (dataCS instanceof MapProjection)) { // McIDAS-V [3158]: HYDRA2's only
             flipX = ((MapProjection) dataCS).getFlipX();
             flipY = ((MapProjection) dataCS).getFlipY();
         }
 
-        if (displayCS instanceof InverseLinearScaledCS) {
+        if (hydraBehavior && (displayCS instanceof InverseLinearScaledCS)) { // McIDAS-V [3158]: HYDRA2's only
             inverseCS = ((InverseLinearScaledCS) displayCS).getInvertedCoordinateSystem().equals(dataCS);
         }
 
@@ -158,8 +241,15 @@ public class SubsetRubberBandBox extends LineDrawing {
 
         RealType elemType = RealType.getRealType("elem_" + count);
         RealType lineType = RealType.getRealType("line_" + count);
-        this.xType = elemType;
-        this.yType = lineType;
+        // McIDAS-V [3158] start: McV names dimension 0 "line"; HYDRA2 names it "elem"
+        if (hydraBehavior) {
+            this.xType = elemType;
+            this.yType = lineType;
+        } else {
+            this.xType = lineType;
+            this.yType = elemType;
+        }
+        // McIDAS-V [3158] end
         this.mask = mask;
         bounds = new Gridded2DSet(new RealTupleType(xType, yType), null, 1);
 
@@ -169,12 +259,24 @@ public class SubsetRubberBandBox extends LineDrawing {
         float[] low = domainSet.getLow();
         float[] hi = domainSet.getHi();
 
+        // McIDAS-V [3158] start: McV's maxima, and McV's ranges (line is dimension 0, element dimension 1)
+        logger.trace("{}: element range: {} to {}", hashCode(), low[1], hi[1]);
+        logger.trace("{}: line range: {} to {}", hashCode(), low[0], hi[0]);
+        lineMax = (int) hi[0];
+        elemMax = (int) hi[1];
+
+        if (!hydraBehavior) {
+            elemMap.setRange(low[1], hi[1]);
+            lineMap.setRange(low[0], hi[0]);
+        } else {
+        // McIDAS-V [3158] end
         elemMap.setRange(low[0], hi[0]);
         if (!flipY) {
             lineMap.setRange(low[1], hi[1]);
         } else {
             lineMap.setRange(hi[1], low[1]);
         }
+        } // McIDAS-V [3158]
 
         CoordinateSystem new_cs;
 
@@ -184,7 +286,14 @@ public class SubsetRubberBandBox extends LineDrawing {
             new_cs = new DataToDisplayCoordinateSystemInv(lineMap, elemMap, flipY, flipX);
         }
 
+        // McIDAS-V [3158] start: display components in the same order as the domain (McV: line first)
+        dataToDisplayCS = new_cs;
+        if (!hydraBehavior) {
+            DisplayTupleType dtt = new DisplayTupleType(new DisplayRealType[]{displayLineType, displayElemType, displayAltType}, new_cs);
+        } else {
+        // McIDAS-V [3158] end
         DisplayTupleType dtt = new DisplayTupleType(new DisplayRealType[]{displayElemType, displayLineType, displayAltType}, new_cs);
+        } // McIDAS-V [3158]
 
         addScalarMap(elemMap);
         addScalarMap(lineMap);
@@ -219,6 +328,11 @@ public class SubsetRubberBandBox extends LineDrawing {
      */
     protected void dataChange() throws VisADException, RemoteException {
         bounds = (Gridded2DSet) getData();
+        // McIDAS-V [3158] start: tell listeners, once the box has corners
+        float[] highs = bounds.getHi();
+        float[] lows = bounds.getLow();
+        if (highs != null && lows != null) super.dataChange();
+        // McIDAS-V [3158] end
     }
 
     /**
@@ -231,6 +345,57 @@ public class SubsetRubberBandBox extends LineDrawing {
     public Gridded2DSet getBounds() {
         return bounds;
     }
+
+    // McIDAS-V [3158] start: McV's box maxima ([1470]), the lat/lon order helper, and an accessor for tests
+    /**
+     * @return the last index of the data's domain along dimension 1 ("element" in McV's callers)
+     */
+    public int getElemMax() {
+        return elemMax;
+    }
+
+    /**
+     * @return the last index of the data's domain along dimension 0 ("line" in McV's callers)
+     */
+    public int getLineMax() {
+        return lineMax;
+    }
+
+    /**
+     * Whether a field's earth coordinates come in (latitude, longitude) order: either its domain is
+     * (latitude, longitude), or its domain's coordinate system has that reference. Copied from HYDRA2's
+     * {@code Hydra.getIsLatLonOrder} (the same as {@code ScatterDisplay.getIsLatLon}), so the reader layer doesn't
+     * depend on HYDRA2's UI; McV's copy also answers false for a domain without a coordinate system instead of
+     * throwing.
+     *
+     * @param field the field to check
+     * @return true for (latitude, longitude) order
+     * @throws VisADException  VisAD error
+     * @throws RemoteException Remote error
+     */
+    public static boolean isLatLonOrder(FlatField field) throws VisADException, RemoteException {
+        boolean isLL = false;
+        FunctionType fnc_type = (FunctionType) field.getType();
+        RealTupleType rtt = fnc_type.getDomain();
+        if (rtt.equals(RealTupleType.LatitudeLongitudeTuple)) {
+            isLL = true;
+        } else if (!rtt.equals(RealTupleType.SpatialEarth2DTuple)) {
+            CoordinateSystem cs = rtt.getCoordinateSystem();
+            if (cs != null && cs.getReference().equals(RealTupleType.LatitudeLongitudeTuple)) {
+                isLL = true;
+            }
+        }
+        return isLL;
+    }
+
+    /**
+     * @return the coordinate system from the box's coordinates to the display: a {@code DataToDisplayCoordinateSystem},
+     *         or HYDRA2's {@code DataToDisplayCoordinateSystemInv} when the display is in the data's own projection
+     */
+    CoordinateSystem getDataToDisplayCS() {
+        return dataToDisplayCS;
+    }
+    // McIDAS-V [3158] end
 
     /**
      * Get the DataRenderer used for this displayable.

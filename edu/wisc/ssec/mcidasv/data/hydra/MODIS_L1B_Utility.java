@@ -30,6 +30,9 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import visad.Set;
 
+// McIDAS-V [3158]: McV's own copy; HYDRA2's (edu.wisc.ssec.adapter.SunRelativePosition) is the same algorithm
+import edu.wisc.ssec.mcidasv.util.SunRelativePosition;
+
 import java.util.Date;
 import java.lang.Math;
 

@@ -28,10 +28,9 @@
 
 package edu.wisc.ssec.mcidasv.data.hydra;
 
-import edu.wisc.ssec.hydra.data.DataSelection;
-import edu.wisc.ssec.hydra.data.DataChoice;
-import edu.wisc.ssec.hydra.data.DataGroup;
-import edu.wisc.ssec.hydra.data.DataSource;
+// McIDAS-V [3158]: no imports from HYDRA2's data model (edu.wisc.ssec.hydra.data): the contexts are keyed on Object,
+// so McV's previews (IDV DataSource and DataCategory) and HYDRA2's (its DataSource and DataGroup) share this class
+// without the reader layer depending on HYDRA2's UI packages.
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -39,20 +38,29 @@ import java.util.Set;
 
 public class HydraContext {
 
-    private static HashMap<DataSource, HydraContext> dataSourceToContextMap = new HashMap<DataSource, HydraContext>();
-    private static HashMap<DataChoice, HydraContext> dataChoiceToContextMap = new HashMap<DataChoice, HydraContext>();
-    private static HashMap<DataGroup, HydraContext> dataCategoryToContextMap = new HashMap<DataGroup, HydraContext>();
+    // McIDAS-V [3158] start: keys are Object (see the imports)
+    private static HashMap<Object, HydraContext> dataSourceToContextMap = new HashMap<Object, HydraContext>();
+    private static HashMap<Object, HydraContext> dataChoiceToContextMap = new HashMap<Object, HydraContext>();
+    private static HashMap<Object, HydraContext> dataCategoryToContextMap = new HashMap<Object, HydraContext>();
 
-    private static HashMap<DataSource, HashMap<DataGroup, HydraContext>> contextMap = new HashMap<DataSource, HashMap<DataGroup, HydraContext>>();
+    private static HashMap<Object, HashMap<Object, HydraContext>> contextMap = new HashMap<Object, HashMap<Object, HydraContext>>();
+
+    /**
+     * Shared by every preview while a VIIRS formula is being built (see {@code RGBCompositeControl}), so one region
+     * applies to all of its channels.
+     */
+    private static HydraContext sharedContext = null;
+    // McIDAS-V [3158] end
 
     private MultiDimensionSubset subset = null;
     private Object selectBox = null;
 
-    DataSource dataSource = null;
+    Object dataSource = null; // McIDAS-V [3158]: Object, see the imports
 
     private static HydraContext lastManual = null;
 
-    public static HydraContext getHydraContext(DataSource source, DataGroup dataCategory) {
+    // McIDAS-V [3158]: Object parameters, see the imports
+    public static HydraContext getHydraContext(Object source, Object dataCategory) {
         if (dataCategory == null) {
             return getHydraContext(source);
         }
@@ -76,7 +84,8 @@ public class HydraContext {
         }
     }
 
-    public static HydraContext getHydraContext(DataSource source) {
+    // McIDAS-V [3158]: Object parameter, see the imports
+    public static HydraContext getHydraContext(Object source) {
         if (dataSourceToContextMap.isEmpty()) {
             HydraContext hydraContext = new HydraContext();
             hydraContext.dataSource = source;
@@ -94,10 +103,20 @@ public class HydraContext {
         }
     }
 
-    public static void removeContext(DataSource source) {
+    // McIDAS-V [3158]: Object parameter, see the imports
+    public static void removeContext(Object source) {
         contextMap.remove(source);
         dataSourceToContextMap.remove(source);
     }
+
+    // McIDAS-V [3158] start: McV's shared context, used by PreviewSelection while a VIIRS formula is being built
+    public static HydraContext getHydraContext() {
+        if (sharedContext == null) {
+            sharedContext = new HydraContext();
+        }
+        return sharedContext;
+    }
+    // McIDAS-V [3158] end
 
     public HydraContext() {
     }
@@ -115,7 +134,8 @@ public class HydraContext {
         return selectBox;
     }
 
-    public DataSource getDataSource() {
+    // McIDAS-V [3158]: returns Object, see the imports; HYDRA2's callers only compare it with ==
+    public Object getDataSource() {
         return dataSource;
     }
 

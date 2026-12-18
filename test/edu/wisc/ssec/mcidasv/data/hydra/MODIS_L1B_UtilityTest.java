@@ -32,6 +32,9 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Instant;
+import java.util.Date;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -113,6 +116,52 @@ class MODIS_L1B_UtilityTest {
         assertEquals(300, aqua, 5);
         assertEquals(300, terra, 5);
         assertEquals(true, Math.abs(aqua - terra) > 0.01, "aqua " + aqua + ", terra " + terra);
+    }
+
+    /**
+     * 2024-03-20 12:00 UTC is within a few hours of the March equinox, so the sun is almost overhead at the equator on
+     * the prime meridian (solar zenith within about 2 degrees: the equation of time puts the subsolar point near 2 E,
+     * and the declination is under 0.1 degrees) and about 60 degrees from the zenith at 60 N.
+     */
+    private static final Date EQUINOX_NOON = Date.from(Instant.parse("2024-03-20T12:00:00Z"));
+
+    /** 1 / cos(60 degrees) = 2: reflectances are divided by the cosine of the solar zenith angle. */
+    @Test
+    void solarZenithCorrectionFactors() {
+        float[] lons = {0f, 0f};
+        float[] lats = {0f, 60f};
+
+        float[] factors = MODIS_L1B_Utility.reflectanceCorrForSolzen(lons, lats, EQUINOX_NOON);
+
+        assertEquals(1.0, factors[0], 0.001);
+        assertEquals(2.0, factors[1], 0.05);
+    }
+
+    @Test
+    void solarZenithCorrectionDividesReflectances() {
+        float[] values = {0.3f, 0.3f, 0.3f};
+        float[] lons = {0f, 0f, Float.NaN};
+        float[] lats = {0f, 60f, 60f};
+
+        float[] corrected = MODIS_L1B_Utility.reflectanceCorrForSolzen(values, lons, lats, EQUINOX_NOON);
+
+        assertEquals(0.3, corrected[0], 0.001);
+        assertEquals(0.6, corrected[1], 0.015);
+        // no geolocation: left as it was
+        assertEquals(0.3f, corrected[2]);
+    }
+
+    /** The spectrum form: every channel of one pixel gets the same factor. */
+    @Test
+    void solarZenithCorrectionOfOnePixel() {
+        float[] spectrum = {0.1f, 0.2f};
+
+        float[] corrected = MODIS_L1B_Utility.reflectanceCorrForSolzen(spectrum, 0f, 60f, EQUINOX_NOON);
+        float[] unlocated = MODIS_L1B_Utility.reflectanceCorrForSolzen(new float[] {0.1f}, Float.NaN, 60f, EQUINOX_NOON);
+
+        assertEquals(0.2, corrected[0], 0.005);
+        assertEquals(0.4, corrected[1], 0.01);
+        assertEquals(0.1f, unlocated[0]);
     }
 
     /** The other direction is plain Planck at the band's central wavelength (11.0 micrometers for band 31). */

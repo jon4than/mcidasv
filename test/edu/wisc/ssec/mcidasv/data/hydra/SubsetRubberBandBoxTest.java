@@ -31,6 +31,8 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,7 @@ import visad.Display;
 import visad.FlatField;
 import visad.FunctionType;
 import visad.IdentityCoordinateSystem;
+import visad.InverseLinearScaledCS;
 import visad.Linear2DSet;
 import visad.RealTupleType;
 import visad.RealType;
@@ -68,6 +71,22 @@ class SubsetRubberBandBoxTest {
         return new FlatField(type, set);
     }
 
+    /** The 100 x 50 grid of {@link #gridField()}, but with {@code dataCS} as the domain's coordinate system. */
+    private static FlatField fieldWithCS(String prefix, CoordinateSystem dataCS) throws Exception {
+        RealTupleType domain = new RealTupleType(new RealType[] {RealType.getRealType(prefix + "_dim0"),
+                                                                 RealType.getRealType(prefix + "_dim1")},
+                                                 dataCS, null);
+        Linear2DSet set = new Linear2DSet(domain, 0, 99, 100, 0, 49, 50);
+        FunctionType type = new FunctionType(domain, RealType.getRealType(prefix + "_value"));
+        return new FlatField(type, set);
+    }
+
+    /** A field whose domain is earth coordinates themselves, in the given order. */
+    private static FlatField earthField(RealTupleType domain) throws Exception {
+        Linear2DSet set = new Linear2DSet(domain, 0, 10, 11, 0, 10, 11);
+        return new FlatField(new FunctionType(domain, RealType.getRealType("srbb_test_earth_value")), set);
+    }
+
     /** Stands in for the map display's coordinate system: see {@link TestDisplayCS}. */
     private static CoordinateSystem displayCS() throws VisADException {
         return new TestDisplayCS();
@@ -92,6 +111,59 @@ class SubsetRubberBandBoxTest {
 
         assertTrue(first.startsWith("line_"), first);
         assertTrue(second.startsWith("elem_"), second);
+    }
+
+    /** HYDRA2's constructors name dimension 0 "elem"; the order of the bounds is the same. */
+    @Test
+    void hydraConstructorsNameDimensionZeroElement() throws Exception {
+        SubsetRubberBandBox box = new SubsetRubberBandBox(gridField(), displayCS(), 0, false);
+
+        RealTupleType boundsType = ((visad.SetType) box.getBounds().getType()).getDomain();
+        String first = ((RealType) boundsType.getComponent(0)).getName();
+
+        assertTrue(first.startsWith("elem_"), first);
+        assertEquals(99, box.getLineMax());
+        assertEquals(49, box.getElemMax());
+    }
+
+    /**
+     * When the display is in the data's own projection, HYDRA2's constructors map the box straight to the display
+     * (DataToDisplayCoordinateSystemInv) instead of through latitude and longitude.
+     */
+    @Test
+    void hydraConstructorsUseTheInversePathInTheDataProjection() throws Exception {
+        TestGridCS dataCS = new TestGridCS(false);
+        FlatField field = fieldWithCS("srbb_test_inv", dataCS);
+
+        SubsetRubberBandBox inDataProjection = new SubsetRubberBandBox(field, new TestInverseDisplayCS(dataCS), 0, false);
+        SubsetRubberBandBox inOtherProjection =
+            new SubsetRubberBandBox(field, new TestInverseDisplayCS(new TestGridCS(true)), 0, false);
+
+        assertInstanceOf(DataToDisplayCoordinateSystemInv.class, inDataProjection.getDataToDisplayCS());
+        assertInstanceOf(DataToDisplayCoordinateSystem.class, inOtherProjection.getDataToDisplayCS());
+    }
+
+    /** McV's constructors (the ADDE Region tab, HYDRA previews, scatter boxes) always go through latitude and longitude. */
+    @Test
+    void mcvConstructorsNeverUseTheInversePath() throws Exception {
+        TestGridCS dataCS = new TestGridCS(false);
+        FlatField field = fieldWithCS("srbb_test_mcv", dataCS);
+
+        SubsetRubberBandBox box = new SubsetRubberBandBox(false, field, new TestInverseDisplayCS(dataCS), 1, false);
+        GeoSubsetRubberBandBox geoBox = new GeoSubsetRubberBandBox(false, field, new TestInverseDisplayCS(dataCS), 1);
+
+        assertInstanceOf(DataToDisplayCoordinateSystem.class, box.getDataToDisplayCS());
+        assertInstanceOf(DataToDisplayCoordinateSystem.class, ((SubsetRubberBandBox) geoBox).getDataToDisplayCS());
+    }
+
+    @Test
+    void latLonOrderComesFromTheDomainOrItsReference() throws Exception {
+        assertTrue(SubsetRubberBandBox.isLatLonOrder(earthField(RealTupleType.LatitudeLongitudeTuple)));
+        assertFalse(SubsetRubberBandBox.isLatLonOrder(earthField(RealTupleType.SpatialEarth2DTuple)));
+        assertTrue(SubsetRubberBandBox.isLatLonOrder(fieldWithCS("srbb_test_ll", new TestGridCS(true))));
+        assertFalse(SubsetRubberBandBox.isLatLonOrder(fieldWithCS("srbb_test_lonlat", new TestGridCS(false))));
+        // HYDRA2's threw a NullPointerException for a domain without a coordinate system
+        assertFalse(SubsetRubberBandBox.isLatLonOrder(gridField()));
     }
 
     /** The ADDE chooser's Region tab subclasses the box; boxes made before it must not break it. */
@@ -253,4 +325,28 @@ class SubsetRubberBandBoxTest {
         }
     }
 
+    /**
+     * A display coordinate system that says which map projection it shows, like {@code MapProjectionDisplay}'s
+     * {@code MapProjection3DAdapter}. Only {@link #getInvertedCoordinateSystem()} matters to the box.
+     */
+    static final class TestInverseDisplayCS extends TestDisplayCS implements InverseLinearScaledCS {
+
+        private final CoordinateSystem projection;
+
+        TestInverseDisplayCS(CoordinateSystem projection) throws VisADException {
+            this.projection = projection;
+        }
+
+        @Override public double[] getScale() {
+            return new double[] {1, 1};
+        }
+
+        @Override public double[] getOffset() {
+            return new double[] {0, 0};
+        }
+
+        @Override public CoordinateSystem getInvertedCoordinateSystem() {
+            return projection;
+        }
+    }
 }
