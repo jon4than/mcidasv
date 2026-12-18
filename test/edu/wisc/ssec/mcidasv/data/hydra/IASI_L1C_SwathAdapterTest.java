@@ -34,7 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import visad.FlatField;
@@ -254,8 +253,6 @@ class IASI_L1C_SwathAdapterTest {
     }
 
     @Test
-    @Disabled("Known bug: McV's getData reads every scan line from the first and the whole width, "
-        + "so a subset that doesn't start at line 0 and pixel 0 fails to fill its domain [3158]")
     void subsetStartingOnAnEfovIsReadFromItsStart() throws Exception {
         IASI_L1C_SwathAdapter adapter = swathAdapter(iasiReader());
         // swath lines 2-5 (scan lines 1 and 2) and pixels 10-39 (EFOVs 5-19)
@@ -272,7 +269,6 @@ class IASI_L1C_SwathAdapterTest {
      * second pixel of EFOV 5.
      */
     @Test
-    @Disabled("Known bug: McV's getData ignores the subset's start [3158]")
     void subsetStartingInsideAnEfovStartsAtThatEfov() throws Exception {
         IASI_L1C_SwathAdapter adapter = swathAdapter(iasiReader());
         HashMap<String, double[]> region = subset(new double[] {3, 5, 1}, new double[] {11, 39, 1});
@@ -287,7 +283,6 @@ class IASI_L1C_SwathAdapterTest {
      * EFOV.
      */
     @Test
-    @Disabled("Known bug: McV's getData ignores the subset's start [3158]")
     void singlePixelGetsItsEfov() throws Exception {
         IASI_L1C_SwathAdapter adapter = swathAdapter(iasiReader());
         HashMap<String, double[]> pixel = subset(new double[] {2, 2, 1}, new double[] {10, 10, 1});
@@ -302,7 +297,6 @@ class IASI_L1C_SwathAdapterTest {
      * read at full resolution over the same region.
      */
     @Test
-    @Disabled("Known bug: McV's getData reads at stride 1 into a domain built at the subset's stride [3158]")
     void stridedSubsetIsReadAtFullResolution() throws Exception {
         IASI_L1C_SwathAdapter adapter = swathAdapter(iasiReader());
         HashMap<String, double[]> strided = subset(new double[] {0, SWATH_LINES - 1, 2},
@@ -321,8 +315,6 @@ class IASI_L1C_SwathAdapterTest {
      * the same subset.
      */
     @Test
-    @Disabled("Known bug: makeDomain alone takes an odd start or a stride as asked, and the navigation "
-        + "then reads geolocation from the wrong IFOVs [3158]")
     void domainAloneMatchesTheImagesDomain() throws Exception {
         double[][][] subsets = {
             {{3, 5, 1}, {11, 39, 1}},
@@ -367,7 +359,6 @@ class IASI_L1C_SwathAdapterTest {
      * same IFOV as after the whole swath.
      */
     @Test
-    @Disabled("Known bug: McV's getData fails for a region that doesn't start at line 0 and pixel 0 [3158]")
     void probeAfterARegionFindsTheIfovAtTheLocation() throws Exception {
         InMemoryReader reader = iasiReader();
         MultiSpectralData data = new MultiSpectralData(swathAdapter(reader), spectrumAdapter(reader));

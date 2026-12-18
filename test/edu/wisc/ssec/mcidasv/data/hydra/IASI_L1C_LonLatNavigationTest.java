@@ -196,8 +196,8 @@ class IASI_L1C_LonLatNavigationTest {
      * McV's old version always read whole scan lines from the first, so a
      * subset that didn't start at line 0 and pixel 0 got more geolocation
      * than its domain had points, and building the set failed. HYDRA2's
-     * reads from the subset's start [3158]. ({@link IASI_L1C_SwathAdapter#getData}
-     * still ignores the start until HYDRA2's version of it is merged.)
+     * reads from the subset's start [3158]. (Images and spectra of such
+     * subsets are checked in {@link IASI_L1C_SwathAdapterTest}.)
      */
     @Test
     void subsetStartingMidSwathIsReadFromItsStart() throws Exception {

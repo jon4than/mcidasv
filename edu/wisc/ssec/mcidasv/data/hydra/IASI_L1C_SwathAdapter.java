@@ -49,6 +49,10 @@ public class IASI_L1C_SwathAdapter extends SwathAdapter {
 
     public FlatField getData(Object subset) throws Exception {
 
+        // McIDAS-V [3158]: a subset that ends inside its first EFOV (one line
+        // or pixel at an EFOV's start) would round down to nothing below
+        subset = atLeastOneEfov((HashMap) subset);
+
         HashMap new_subset = (HashMap) ((HashMap) subset).clone();
         new_subset.putAll((HashMap) subset);
 
@@ -78,4 +82,82 @@ public class IASI_L1C_SwathAdapter extends SwathAdapter {
 
         return makeFlatField(domainSet, new_subset);
     }
+
+    // McIDAS-V [3158] start: round the subset to whole EFOVs for callers that
+    // build the domain without getData, and keep at least one EFOV
+    /**
+     * The domain of {@code subset} after the rounding {@link #getData} does:
+     * whole EFOVs, at stride 1. Callers that only want the domain (the data
+     * source's map projection for a region, through
+     * {@code MultiSpectralData.getLonLatBoundingBox(subset)}) call this
+     * without {@code getData}; without the rounding, the navigation reads the
+     * geolocation of the wrong IFOVs for a subset starting inside an EFOV or
+     * with a stride. {@code subset} itself is left as it is.
+     *
+     * @param subset Swath subset, a {@code HashMap} of track and cross-track
+     * coordinates {first, last, stride}.
+     * @return Domain of the rounded subset, with its navigation.
+     * @throws Exception if the navigation can't be read.
+     */
+    @Override
+    public Set makeDomain(Object subset) throws Exception {
+        HashMap<String, double[]> rounded = wholeEfovs(atLeastOneEfov((HashMap) subset));
+        Set domain = super.makeDomain(rounded);
+        return domain;
+    }
+
+    /**
+     * A copy of {@code subset} rounded to whole EFOVs as {@link #getData}
+     * rounds it: each range starts at the first line or pixel of the EFOV
+     * holding its start and ends at the last line or pixel of the last EFOV
+     * it ends after, at stride 1. An EFOV is 2 swath lines by 2 swath pixels,
+     * so EFOVs start at even coordinates and end at odd ones.
+     *
+     * @param subset Swath subset.
+     * @return Rounded copy; {@code subset} is not changed.
+     */
+    private static HashMap<String, double[]> wholeEfovs(HashMap<String, double[]> subset) {
+        HashMap<String, double[]> rounded = new HashMap<>(subset);
+        String[] axes = {SwathAdapter.track_name, SwathAdapter.xtrack_name};
+        for (String axis : axes) {
+            double[] coords = subset.get(axis);
+            double first = 2.0 * Math.floor(coords[0] / 2);
+            // the last odd coordinate not after the end, so a range that ends
+            // on an EFOV's first line or pixel leaves that EFOV out (as HYDRA2's
+            // getData does)
+            double last = 2.0 * Math.floor((coords[1] + 1) / 2) - 1;
+            rounded.put(axis, new double[] {first, last, 1.0});
+        }
+        return rounded;
+    }
+
+    /**
+     * A copy of {@code subset} whose line and pixel ranges each end no
+     * earlier than the last line or pixel of the EFOV holding their start.
+     * The rounding to whole EFOVs ({@link #wholeEfovs}) moves an end on an
+     * EFOV's first line or pixel back to the previous EFOV's last, and
+     * without this a range such as [10, 10] would round to [10, 9], nothing.
+     * Swath lengths are even, so the new end stays inside the swath.
+     *
+     * @param subset Swath subset.
+     * @return {@code subset} itself when no range needs to change, otherwise
+     * a copy with the ends moved.
+     */
+    private static HashMap<String, double[]> atLeastOneEfov(HashMap<String, double[]> subset) {
+        HashMap<String, double[]> result = subset;
+        String[] axes = {SwathAdapter.track_name, SwathAdapter.xtrack_name};
+        for (String axis : axes) {
+            double[] coords = subset.get(axis);
+            double efovStart = 2.0 * Math.floor(coords[0] / 2);
+            double efovEnd = efovStart + 1;
+            if (coords[1] < efovEnd) {
+                if (result == subset) {
+                    result = new HashMap<>(subset);
+                }
+                result.put(axis, new double[] {coords[0], efovEnd, coords[2]});
+            }
+        }
+        return result;
+    }
+    // McIDAS-V [3158] end
 }
