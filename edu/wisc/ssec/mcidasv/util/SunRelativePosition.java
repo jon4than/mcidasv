@@ -473,7 +473,12 @@ public class SunRelativePosition {
         // will still computed in degrees.
         longitude = Math.toRadians(longitude);
         latitude  = Math.toRadians(latitude );
-        solarDec  = Math.toRadians(solarDec );
+        // The declination is a field, kept in degrees for every coordinate of
+        // the same date (see timeUpdated above); converting the field itself
+        // turned it to radians again on each later coordinate, so every
+        // point after the first used a declination of about 0.
+        //solarDec  = Math.toRadians(solarDec );
+        final double solarDec = Math.toRadians(this.solarDec);
 
         double csz = Math.sin(latitude) *
                      Math.sin(solarDec) +
