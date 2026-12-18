@@ -230,21 +230,57 @@ public class GranuleAggregation implements MultiDimensionReader {
         return (float[]) readArray(array_name, start, count, stride, null);
     }
 
+    // McIDAS-V [3158] start: readArray always returns float[] (McV's output),
+    // so casting it, as HYDRA2's getters do, threw for every other type.
+    // These read the variable in its own type instead, as HYDRA2's
+    // aggregation does when there is no range processor (SwathNavigation asks
+    // for int and double geolocation this way).
+    //public int[] getIntArray(String array_name, int[] start, int[] count, int[] stride) throws Exception {
+    //    return (int[]) readArray(array_name, start, count, stride, null);
+    //}
     public int[] getIntArray(String array_name, int[] start, int[] count, int[] stride) throws Exception {
-        return (int[]) readArray(array_name, start, count, stride, null);
+        int[] values = (int[]) readArrayAsStored(array_name, start, count, stride, Integer.TYPE);
+        return values;
     }
 
     public double[] getDoubleArray(String array_name, int[] start, int[] count, int[] stride) throws Exception {
-        return (double[]) readArray(array_name, start, count, stride, null);
+        double[] values = (double[]) readArrayAsStored(array_name, start, count, stride, Double.TYPE);
+        return values;
     }
 
     public short[] getShortArray(String array_name, int[] start, int[] count, int[] stride) throws Exception {
-        return (short[]) readArray(array_name, start, count, stride, null);
+        short[] values = (short[]) readArrayAsStored(array_name, start, count, stride, Short.TYPE);
+        return values;
     }
 
     public byte[] getByteArray(String array_name, int[] start, int[] count, int[] stride) throws Exception {
-        return (byte[]) readArray(array_name, start, count, stride, null);
+        byte[] values = (byte[]) readArrayAsStored(array_name, start, count, stride, Byte.TYPE);
+        return values;
     }
+
+    /**
+     * Reads {@code array_name} from every granule in the request and returns
+     * the values in the variable's own Java type, unprocessed: an
+     * {@code int[]} for {@code Integer.TYPE} and so on. Unsigned data come
+     * back in their signed Java type (an unsigned short as {@code short[]}).
+     * A range processor registered for the variable is not applied: callers
+     * such as SwathNavigation scale the values themselves, and another
+     * adapter on the same variable may have registered one.
+     *
+     * @param elementType Java type the caller expects, such as {@code Integer.TYPE}.
+     * @return Array of {@code elementType}, granules concatenated in track order.
+     * @throws IllegalArgumentException if the variable isn't stored as
+     *         {@code elementType}.
+     */
+    private Object readArrayAsStored(String array_name, int[] start, int[] count, int[] stride, Class<?> elementType) throws Exception {
+        Class<?> storedType = getArrayType(array_name).getPrimitiveClassType();
+        if (storedType != elementType) {
+            throw new IllegalArgumentException(array_name + " is stored as " + storedType + ", not " + elementType);
+        }
+        Object values = readArray(array_name, start, count, stride, null, true);
+        return values;
+    }
+    // McIDAS-V [3158] end
 
     public Object getArray(String array_name, int[] start, int[] count, int[] stride, Object obj) throws Exception {
         return readArray(array_name, start, count, stride, obj);
@@ -664,7 +700,13 @@ public class GranuleAggregation implements MultiDimensionReader {
         return index;
     }
 
-    private synchronized Object readArray(String array_name, int[] start, int[] count, int[] stride, Object obj) throws Exception {
+    private Object readArray(String array_name, int[] start, int[] count, int[] stride, Object obj) throws Exception {
+        return readArray(array_name, start, count, stride, obj, false);
+    }
+
+    // McIDAS-V [3158]: asStored returns the values in the variable's own type,
+    // without range processing, for readArrayAsStored
+    private synchronized Object readArray(String array_name, int[] start, int[] count, int[] stride, Object obj, boolean asStored) throws Exception {
 
         // McIDAS-V [3158] start: quality flag and LUT names read the variable
         // they map to; mapName keeps the name asked for, for processArray
@@ -777,7 +819,11 @@ public class GranuleAggregation implements MultiDimensionReader {
                         Array data = v.read();
                         IndexIterator ii = data.getIndexIterator();
                         while (ii.hasNext()) {
-                            single.setFloat(idx, ii.getFloatNext());
+                            // McIDAS-V [3158]: through double, which holds
+                            // every int, float and double value exactly
+                            // (float rounded ints over 2^24)
+                            //single.setFloat(idx, ii.getFloatNext());
+                            single.setDouble(idx, ii.getDoubleNext());
                             idx++;
                         }
                     }
@@ -821,6 +867,25 @@ public class GranuleAggregation implements MultiDimensionReader {
                 totalLength = count[0] * count[1];
             }
         }
+
+        // McIDAS-V [3158] start: for readArrayAsStored, copy each granule's
+        // values into one array of their own type
+        if (asStored) {
+            Class<?> elementType = arrayList.get(0).getElementType();
+            Object storedArray = java.lang.reflect.Array.newInstance(elementType, totalLength);
+            int storedPos = 0;
+            int storedRemaining = totalLength;
+            for (Array a : arrayList) {
+                Object granuleValues = a.copyTo1DJavaArray();
+                // the hack above may have cut totalLength short
+                int copyLength = (int) Math.min(a.getSize(), storedRemaining);
+                System.arraycopy(granuleValues, 0, storedArray, storedPos, copyLength);
+                storedPos += copyLength;
+                storedRemaining -= copyLength;
+            }
+            return storedArray;
+        }
+        // McIDAS-V [3158] end
 
         float[] finalArray = new float[totalLength];
 

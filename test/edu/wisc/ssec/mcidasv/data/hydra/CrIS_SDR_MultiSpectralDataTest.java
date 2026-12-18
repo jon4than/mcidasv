@@ -30,6 +30,7 @@ package edu.wisc.ssec.mcidasv.data.hydra;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -44,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import visad.CoordinateSystem;
 import visad.FlatField;
 import visad.FunctionType;
+import visad.GriddedSet;
 import visad.Linear2DSet;
 import visad.RealTuple;
 import visad.RealTupleType;
@@ -345,6 +347,28 @@ class CrIS_SDR_MultiSpectralDataTest {
             }
         }
         assertTrue(finite > 0, "no data on the grid");
+    }
+
+    @Test
+    void swathIsReturnedAsReadWhenRegriddingIsOff() throws Exception {
+        int scans = 20;
+        int fileChannels = 8;
+        InMemoryReader reader = crisReader("ES_RealLW", scans, fileChannels);
+        // as HYDRA2's data sources make it: its viewers regrid the swath
+        CrIS_SDR_SwathAdapter adapter =
+            new CrIS_SDR_SwathAdapter(reader, swathMetadata("ES_RealLW"), reader, false);
+
+        HashMap<String, double[]> subset = adapter.getDefaultSubset();
+        subset.put(SpectrumAdapter.channelIndex_name, new double[] {5, 5, 1});
+        FlatField image = adapter.getData(subset);
+
+        // the swath domain: 3 FOVs across and 3 down per FOR, the same as
+        // the adapter reports for its lengths
+        int[] lengths = ((GriddedSet) image.getDomainSet()).getLengths();
+        assertEquals(adapter.getXTrackLength(), lengths[0], "cross-track length");
+        assertEquals(adapter.getTrackLength(), lengths[1], "track length");
+        CoordinateSystem cs = ((FunctionType) image.getType()).getDomain().getCoordinateSystem();
+        assertFalse(cs instanceof MapProjection, "swath navigation, not a map grid: " + cs);
     }
 
     /** The smooth field {@link #regriddedValuesAreWhereTheFovsWere} stores: 10 x latitude + longitude. */

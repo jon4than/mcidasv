@@ -35,7 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashSet;
 import java.util.Set;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import visad.CoordinateSystem;
@@ -119,7 +118,6 @@ class ReprojectSwathTest {
     }
 
     @Test
-    @Disabled("Known bug: swathToGrid(grid, FlatField[], mode) never increments its counter")
     void eachRgbCompositeGetsItsOwnRangeNames() throws Exception {
         FlatField[] rgb = {makeSwath(), makeSwath(), makeSwath()};
 

@@ -42,9 +42,26 @@ public class CrIS_SDR_SwathAdapter extends SwathAdapter {
 
     int apod_offset = 2;
 
+    // McIDAS-V [3158]: whether getData regrids the swath to a map grid (McV's
+    // displays, data choices and Jython) or returns it as read (HYDRA2's
+    // viewers, which regrid it themselves)
+    private final boolean regridToMap;
 
+
+    // McIDAS-V [3158] start: McV's behavior, getData returns a map grid
     public CrIS_SDR_SwathAdapter(MultiDimensionReader reader, HashMap metadata, MultiDimensionReader geoReader) {
+        this(reader, metadata, geoReader, true);
+    }
+
+    /**
+     * @param regridToMap {@code true} for {@link #getData} to return the
+     *     swath regridded to a 14.4 km map grid, {@code false} for the swath
+     *     as read (scans x 3 by FORs x 3).
+     */
+    public CrIS_SDR_SwathAdapter(MultiDimensionReader reader, HashMap metadata, MultiDimensionReader geoReader, boolean regridToMap) {
         super(reader, metadata, geoReader);
+        this.regridToMap = regridToMap;
+    // McIDAS-V [3158] end
 
         try {
             RangeProcessor crisRngProcessor = new CrIS_RangeProcessor();
@@ -113,8 +130,12 @@ public class CrIS_SDR_SwathAdapter extends SwathAdapter {
 
         // McIDAS-V [3158] start: return the swath regridded to a map grid, as
         // McV's version did. McV's displays, data choices and Jython take
-        // what getData returns; HYDRA2 regrids in its viewers instead.
+        // what getData returns; HYDRA2 regrids in its viewers instead, so its
+        // data sources ask for the swath (regridToMap false).
         //return swath;
+        if (!regridToMap) {
+            return swath;
+        }
         FlatField grid = CrIS_SDR_Utility.reprojectCrIS_SDR_swath(swath);
         return grid;
         // McIDAS-V [3158] end

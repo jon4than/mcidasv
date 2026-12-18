@@ -98,6 +98,10 @@ public class ReprojectSwath {
     public static FlatField swathToGrid(Linear2DSet grid, FlatField[] swaths, int mode) throws Exception {
         RealTupleType newRangeType = new RealTupleType(new RealType[]
                 {RealType.getRealType("redimage_" + count), RealType.getRealType("greenimage_" + count), RealType.getRealType("blueimage_" + count)});
+        // McIDAS-V [3158]: new range names for each composite, as the
+        // four-argument version does (HYDRA2's never counted, so every RGB
+        // composite was redimage_0, greenimage_0, blueimage_0)
+        count++;
         return swathsToGrid(grid, swaths, newRangeType, mode, true);
     }
 

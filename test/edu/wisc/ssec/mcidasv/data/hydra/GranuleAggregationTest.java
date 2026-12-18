@@ -46,7 +46,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -361,7 +360,6 @@ class GranuleAggregationTest {
     // ---------------------------------------------------------------------
 
     @Test
-    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
     void intArrayIsReadExactlyAsStoredAcrossGranules() throws Exception {
         aggregation = aggregate(new int[] {5, 5, 5}, NO_FILL, false);
         // lines 1, 4, 7, 10, 13: across both granule boundaries
@@ -371,7 +369,6 @@ class GranuleAggregationTest {
     }
 
     @Test
-    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
     void intArrayIsReadExactlyAsStoredWithFillScansCut() throws Exception {
         int[] lengths = {6, 6};
         int[][] fill = {{2, 3}, {}};
@@ -383,7 +380,6 @@ class GranuleAggregationTest {
     }
 
     @Test
-    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
     void doubleArrayIsReadExactlyAsStored() throws Exception {
         aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
         double[] values = aggregation.getDoubleArray("height", new int[] {2, 0}, new int[] {4, X}, new int[] {1, 1});
@@ -398,7 +394,6 @@ class GranuleAggregationTest {
     }
 
     @Test
-    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
     void shortArrayIsReadAsStored() throws Exception {
         aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
         short[] values = aggregation.getShortArray("counts", new int[] {3, 0}, new int[] {2, X}, new int[] {1, 1});
@@ -412,7 +407,6 @@ class GranuleAggregationTest {
     }
 
     @Test
-    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
     void typedGetterRefusesAVariableStoredAsAnotherType() throws Exception {
         aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
         assertThrows(IllegalArgumentException.class,
@@ -420,7 +414,6 @@ class GranuleAggregationTest {
     }
 
     @Test
-    @Disabled("Known bug: the typed getters cast McV's always-float[] output, so they throw ClassCastException")
     void typedGetterReturnsStoredValuesEvenWithARangeProcessor() throws Exception {
         aggregation = aggregate(new int[] {4, 4}, NO_FILL, false);
         HashMap<String, Object> metadata = new HashMap<>();
