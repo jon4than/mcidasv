@@ -310,6 +310,9 @@ public class GEOSDataSource extends DataSource {
                 metadata.put(GOESGridAdapter.gridX_name, geosInfo.getXDimName());
                 metadata.put(GOESGridAdapter.gridY_name, geosInfo.getYDimName());
                 metadata.put(MultiDimensionAdapter.fill_value_name, "_FillValue");
+                // McIDAS-V [3158]: McV's RangeProcessor doesn't scale unless the
+                // scale attribute is named (HYDRA2's assumed scale_factor)
+                metadata.put(MultiDimensionAdapter.scale_name, "scale_factor");
                 if (unpack) {
                     metadata.put("unpack", "true");
                 }

@@ -251,7 +251,9 @@ public abstract class SIPS_VIIRS_DataSource extends DataSource {
         metadata.put(SwathAdapter.range_name, range);
         metadata.put(SwathAdapter.lon_array_name, lonArray);
         metadata.put(SwathAdapter.lat_array_name, latArray);
-        //metadata.put(SwathAdapter.scale_name, "scale_factor");
+        // McIDAS-V [3158]: McV's RangeProcessor doesn't scale unless the scale
+        // attribute is named (HYDRA2's assumed scale_factor)
+        metadata.put(SwathAdapter.scale_name, "scale_factor");
         metadata.put("unsigned", "true");
         //metadata.put("valid_low", "valid_min");
         //metadata.put("valid_high", "valid_max");
@@ -285,6 +287,9 @@ public abstract class SIPS_VIIRS_DataSource extends DataSource {
         szmetadata.put("array_name", geoGroupName + "solar_zenith");
         szmetadata.put("array_dimension_names", new String[]{"number_of_lines", "number_of_pixels"});
         szmetadata.put("unsigned", "true");
+        // McIDAS-V [3158]: as in fillSwathMetadata; the counts are hundredths
+        // of a degree
+        szmetadata.put(SwathAdapter.scale_name, "scale_factor");
         solzenAdapter = new ArrayAdapter(geoReader, szmetadata);
 
         SwathAdapter swathAdapter;
@@ -497,24 +502,50 @@ class BTbyLUT extends RangeProcessor {
     }
 
 
+    // McIDAS-V [3158] start: GranuleAggregation passes unsigned shorts widened
+    // to int, through processRangeUshorts. HYDRA2 only had the short[] method,
+    // which was then never called, so the counts were never looked up.
     /**
-     * calls super to unscale radiances then converts to BT
+     * Looks up the brightness temperature of each unsigned 16-bit count.
+     *
+     * @param values Counts stored as signed shorts.
+     * @param subset Not used.
+     *
+     * @return Brightness temperatures (K), NaN where the table has none.
      */
+    @Override
     public float[] processRange(short[] values, HashMap subset) {
+        int[] counts = new int[values.length];
+        for (int k = 0; k < values.length; k++) {
+            counts[k] = Util.unsignedShortToInt(values[k]);
+        }
+        return processRangeUshorts(counts, subset);
+    }
 
+    /**
+     * Looks up the brightness temperature of each count.
+     *
+     * @param values Counts, 0 to 65535.
+     * @param subset Not used.
+     *
+     * @return Brightness temperatures (K), NaN where the table has none.
+     */
+    @Override
+    public float[] processRangeUshorts(int[] values, HashMap subset) {
         float[] brightnessTemps = new float[values.length];
         java.util.Arrays.fill(brightnessTemps, Float.NaN);
 
         for (int k = 0; k < values.length; k++) {
-            int ii = Util.unsignedShortToInt(values[k]);
-            if (ii >= 0 && ii < 65536) {
-                float bt = btLUT[ii];
-                if (bt != -999.9f) {
-                    brightnessTemps[k] = btLUT[ii];
+            int count = values[k];
+            if (count >= 0 && count < btLUT.length) {
+                float bt = btLUT[count];
+                if (bt != -999.9f) { // the table's fill value
+                    brightnessTemps[k] = bt;
                 }
             }
         }
 
         return brightnessTemps;
     }
+    // McIDAS-V [3158] end
 }
